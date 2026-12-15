@@ -12,6 +12,37 @@ Dateien nötig. (`index.html` mit dem Ordner `js/` funktioniert genauso.) Der Sp
 (`localStorage`). Läuft das Spiel als Claude-Artefakt, wird er zusätzlich
 serverseitig pro Person gesichert.
 
+## Auf dem Handy installieren (Web-App)
+
+Adresse: **https://klaresjain.github.io/Space-Invaders/**
+
+- **Android (Chrome):** Adresse öffnen → Menü ⋮ → „App installieren“ bzw.
+  „Zum Startbildschirm hinzufügen“.
+- **iPhone (Safari):** Adresse öffnen → Teilen-Symbol → „Zum Home-Bildschirm“.
+
+Danach startet Sternenwacht vom Icon aus im Vollbild und läuft auch offline.
+Am besten quer halten.
+
+**Updates:** Die App startet immer sofort aus dem Offline-Speicher und prüft dabei
+im Hintergrund, ob es eine neue Version gibt. Wenn ja, erscheint im Hauptmenü
+„UPDATE BEREIT – NEU STARTEN“; spätestens beim nächsten Start läuft die neue
+Version. Der Spielstand bleibt dabei erhalten.
+
+**Spielstand mitnehmen / sichern:** Optionen → „Stand exportieren“ erzeugt einen
+Code, den du auf dem anderen Gerät unter „Stand importieren“ einfügst. Wird die
+App gelöscht, ist auch ihr Spielstand weg – ein exportierter Code ist die
+Sicherung. (Auf dem iPhone haben Safari und die installierte App getrennte
+Spielstände.)
+
+### Einrichtung von GitHub Pages (einmalig)
+
+1. Bei einem kostenlosen GitHub-Konto muss das Repo öffentlich sein:
+   *Settings → General → Danger Zone → Change visibility → Public*.
+2. *Settings → Pages → Build and deployment*: Source „Deploy from a branch“,
+   Branch `claude/beautiful-ritchie-w4dpq9`, Ordner `/ (root)` → *Save*.
+3. Nach ein bis zwei Minuten ist das Spiel unter der Adresse oben erreichbar.
+   Jeder Push auf diesen Branch aktualisiert die Web-App.
+
 ## Steuerung
 
 | Aktion | Tasten |
@@ -19,7 +50,8 @@ serverseitig pro Person gesichert.
 | Fliegen | ← → oder A / D |
 | Schießen | Leertaste, W oder ↑ (gedrückt halten) |
 | Pause | Esc oder P |
-| Maus / Touch | gedrückt halten = zum Finger fliegen + feuern |
+| Maus | gedrückt halten = zum Zeiger fliegen + feuern |
+| Touch | Finger irgendwo auflegen und wischen = fliegen + feuern; Pause-Knopf oben links |
 | Menüs | ↑ ↓ wählen, Enter/Leertaste bestätigen, Esc zurück |
 
 In den Optionen lässt sich auch **Autofeuer** einschalten.
@@ -88,13 +120,17 @@ js/input.js     Tastatur, Maus, Touch
 js/ui.js        Menü-Buttons
 js/game.js      Spielablauf (Wellen, Bosse, Kollisionen, Belohnungen)
 js/screens.js   Menüs: Hauptmenü, Werkstatt, Hangar, Optionen, Ergebnis
-js/main.js      Hauptschleife und Skalierung
+js/dialog.js    Fenster für Spielstand-Export/-Import
+js/main.js      Hauptschleife, Skalierung, Offline-Modus und Updates
+sw.js           Service Worker (offline spielen, Updates erkennen)
+manifest.webmanifest, icons/      Angaben und Icons für die installierte App
 Sternenwacht.html                 alles in einer Datei (generiert)
-tools/build-single-file.js        erzeugt Sternenwacht.html neu
+tools/build.js                    prüft sw.js und erzeugt Sternenwacht.html neu
+tools/make-icons.js               erzeugt die Icons aus den Spiel-Sprites (braucht Playwright)
 ```
 
 Nach Änderungen am Code die Einzeldatei neu bauen mit:
 
 ```bash
-node tools/build-single-file.js
+node tools/build.js
 ```
