@@ -6,8 +6,9 @@ sammle Münzen und kaufe dir davon dauerhafte Upgrades und neue Schiffe.
 
 ## Starten
 
-Einfach `index.html` im Browser öffnen (Doppelklick genügt, kein Server und keine
-Installation nötig). Der Spielstand wird automatisch im Browser gespeichert
+Einfach **`Sternenwacht.html`** per Doppelklick im Browser öffnen. Das ist eine
+einzige Datei, die alles enthält: kein Server, keine Installation, keine weiteren
+Dateien nötig. (`index.html` mit dem Ordner `js/` funktioniert genauso.) Der Spielstand wird automatisch im Browser gespeichert
 (`localStorage`). Läuft das Spiel als Claude-Artefakt, wird er zusätzlich
 serverseitig pro Person gesichert.
 
@@ -88,4 +89,12 @@ js/ui.js        Menü-Buttons
 js/game.js      Spielablauf (Wellen, Bosse, Kollisionen, Belohnungen)
 js/screens.js   Menüs: Hauptmenü, Werkstatt, Hangar, Optionen, Ergebnis
 js/main.js      Hauptschleife und Skalierung
+Sternenwacht.html                 alles in einer Datei (generiert)
+tools/build-single-file.js        erzeugt Sternenwacht.html neu
+```
+
+Nach Änderungen am Code die Einzeldatei neu bauen mit:
+
+```bash
+node tools/build-single-file.js
 ```
