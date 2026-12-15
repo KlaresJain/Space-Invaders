@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sternenwacht</title>
+<meta name="claude:search" content="Sternenwacht ist ein Retro-Weltraum-Shooter im Pixel-Stil, gespielt im Browser mit Tastatur, Maus oder Touch. Man verteidigt sich gegen Wellen von Alien-Formationen und Bossen, sammelt Münzen und Powerups und kauft damit dauerhafte Upgrades und neue Schiffe mit anderen Schussmustern. Ein Arcade-Fixed-Shooter mit Fortschrittssystem und Spielstand.">
+<style>
+  :root { color-scheme: dark; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #03030c;
+    overflow: hidden;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #07071a;
+    box-shadow: 0 0 0 2px #1c1c40, 0 0 40px #1c1c4080;
+    touch-action: none;
+    outline: none;
+    cursor: crosshair;
+  }
+  noscript {
+    color: #e8e8ff;
+    font: 16px monospace;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Sternenwacht – Spielfeld"></canvas>
+<noscript>Sternenwacht braucht JavaScript.</noscript>
+<script src="js/data.js"></script>
+<script src="js/font.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/save.js"></script>
+<script src="js/input.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
