@@ -3,12 +3,16 @@
 const Input = (() => {
   const down = new Set();
   const pressed = new Set();
-  const pointer = { x: W / 2, y: H / 2, down: false, clicked: false, moved: false, used: false };
+  const pointer = { x: W / 2, y: H / 2, down: false, clicked: false, moved: false, used: false, type: 'mouse', downId: 0, startX: 0, startY: 0 };
   let canvas = null;
 
   const BLOCK = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter']);
 
+  // Solange das Export/Import-Fenster offen ist, gehören die Tasten dem Textfeld.
+  const dialogOpen = () => typeof Dialog !== 'undefined' && Dialog.open;
+
   function onKey(e, isDown) {
+    if (dialogOpen()) return;
     const code = e.code || e.key;
     if (BLOCK.has(code)) e.preventDefault();
     if (isDown) {
@@ -38,6 +42,10 @@ const Input = (() => {
       e.preventDefault();
       c.focus();
       toGame(e);
+      pointer.type = e.pointerType || 'mouse';
+      pointer.downId++;
+      pointer.startX = pointer.x;
+      pointer.startY = pointer.y;
       pointer.down = true;
       pointer.moved = true;
       pointer.used = true;
@@ -53,6 +61,7 @@ const Input = (() => {
       pointer.moved = true;
     });
     const up = (e) => {
+      Audio8.ensure();
       if (pointer.down) {
         toGame(e);
         pointer.clicked = true;
@@ -69,6 +78,11 @@ const Input = (() => {
   return {
     pointer,
     attach,
+    clear() {
+      down.clear();
+      pressed.clear();
+      pointer.down = false;
+    },
     isDown: (...codes) => codes.some((c) => down.has(c)),
     wasPressed: (...codes) => codes.some((c) => pressed.has(c)),
     endFrame() {

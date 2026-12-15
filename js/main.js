@@ -7,19 +7,70 @@
   canvas.height = H;
   ctx.imageSmoothingEnabled = false;
 
+  // Größtmögliche Darstellung; Ränder für Notch/Kamera-Ausschnitt (safe-area) und den
+  // Hinweis zum Querformat werden abgezogen.
   function resize() {
-    const s = Math.min(window.innerWidth / W, window.innerHeight / H);
+    const cs = getComputedStyle(document.body);
+    const px = (v) => parseFloat(v) || 0;
+    const hint = document.getElementById('rotate');
+    const hintH = hint && hint.offsetHeight ? hint.offsetHeight + 12 : 0;
+    const aw = window.innerWidth - px(cs.paddingLeft) - px(cs.paddingRight);
+    const ah = window.innerHeight - px(cs.paddingTop) - px(cs.paddingBottom) - hintH;
+    const s = Math.min(aw / W, ah / H);
     const scale = s >= 2 ? Math.floor(s) : Math.max(0.5, s);
     canvas.style.width = Math.floor(W * scale) + 'px';
     canvas.style.height = Math.floor(H * scale) + 'px';
   }
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 200));
   resize();
 
   Save.load();
   applyAudioOptions();
   Save.onExternalLoad = applyAudioOptions;
   Input.attach(canvas);
+  Dialog.init();
+
+  // Offline-Modus und Updates (nur als Web-App über https, nicht beim Öffnen als Datei)
+  const pwa =
+    'serviceWorker' in navigator &&
+    window.isSecureContext &&
+    location.protocol !== 'file:' &&
+    !!document.querySelector('link[rel="manifest"]') &&
+    !!window.caches;
+  if (pwa) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Der Service Worker setzt einen Merker mit Zeitstempel, wenn er beim Nachprüfen
+    // neue Dateien gefunden hat. Nur Merker aus dieser Sitzung zählen – ältere stammen
+    // von einem Update, das jetzt schon läuft.
+    const FLAG = './__update__';
+    const since = (performance.timeOrigin || Date.now()) - 1000;
+    const checkUpdate = () =>
+      caches
+        .open(PWA_CACHE)
+        .then((c) => c.match(FLAG))
+        .then((r) => (r ? r.text() : ''))
+        .then((t) => {
+          if (t && Number(t) >= since) App.updateReady = true;
+        })
+        .catch(() => {});
+    setTimeout(checkUpdate, 2000);
+    setInterval(checkUpdate, 10000);
+    App.applyUpdate = () => {
+      const go = () => location.reload();
+      caches
+        .open(PWA_CACHE)
+        .then((c) => c.delete(FLAG))
+        .then(go, go);
+    };
+  }
+
+  // Pause-Knopf oben links (für Touch); Start und Ende des Tippens müssen darauf liegen.
+  const onPauseButton = (x, y) => x < 26 && y < 20;
+  function pauseTapped() {
+    const p = Input.pointer;
+    return p.clicked && onPauseButton(p.x, p.y) && onPauseButton(p.startX, p.startY);
+  }
 
   // Sternenhimmel mit drei Ebenen
   const STAR_COLORS = ['#26264a', '#55558f', '#c8c8ff'];
@@ -69,7 +120,7 @@
 
     try {
       if (playing) {
-        if (Input.wasPressed('Escape', 'KeyP')) {
+        if (Input.wasPressed('Escape', 'KeyP') || pauseTapped()) {
           App.go('pause');
           App.run.draw(ctx);
         } else {

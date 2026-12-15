@@ -2,9 +2,15 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sternenwacht</title>
-<meta name="claude:search" content="Sternenwacht ist ein Retro-Weltraum-Shooter im Pixel-Stil, gespielt im Browser mit Tastatur, Maus oder Touch. Man verteidigt sich gegen Wellen von Alien-Formationen und Bossen, sammelt Münzen und Powerups und kauft damit dauerhafte Upgrades und neue Schiffe mit anderen Schussmustern. Ein Arcade-Fixed-Shooter mit Fortschrittssystem und Spielstand.">
+<meta name="claude:search" content="Sternenwacht ist ein Retro-Weltraum-Shooter im Pixel-Stil, gespielt im Browser oder als installierbare Handy-App mit Tastatur, Maus oder Touch. Man verteidigt sich gegen Wellen von Alien-Formationen und Bossen, sammelt Münzen und Powerups und kauft damit dauerhafte Upgrades und neue Schiffe mit anderen Schussmustern. Ein Arcade-Fixed-Shooter mit Fortschrittssystem und Spielstand.">
+<meta name="description" content="Pixel-Weltraum-Shooter mit Wellen, Bossen, Upgrades und Schiffen.">
+<meta name="theme-color" content="#07071a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sternenwacht">
 <style>
   :root { color-scheme: dark; }
   html, body {
@@ -14,9 +20,20 @@
     overflow: hidden;
   }
   body {
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 12px;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    font: 15px/1.45 ui-monospace, Menlo, Consolas, monospace;
+    color: #e8e8ff;
   }
   canvas {
     display: block;
@@ -28,14 +45,82 @@
     outline: none;
     cursor: crosshair;
   }
-  noscript {
-    color: #e8e8ff;
-    font: 16px monospace;
+  #rotate {
+    display: none;
+    margin: 0 16px;
+    color: #7a7ab0;
+    text-align: center;
   }
+  @media (orientation: portrait) and (pointer: coarse) {
+    #rotate { display: block; }
+  }
+  #dlg {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.78);
+    padding: 16px;
+  }
+  #dlg[hidden] { display: none; }
+  #dlg .box {
+    width: min(520px, 100%);
+    background: #11112a;
+    border: 2px solid #ffd23f;
+    padding: 16px;
+  }
+  #dlg h2 {
+    margin: 0 0 8px;
+    font-size: 18px;
+    color: #ffd23f;
+  }
+  #dlg p { margin: 0 0 10px; }
+  #dlg textarea {
+    box-sizing: border-box;
+    width: 100%;
+    height: 110px;
+    padding: 8px;
+    resize: none;
+    font: 13px/1.3 ui-monospace, Menlo, Consolas, monospace;
+    word-break: break-all;
+    color: #ffd23f;
+    background: #07071a;
+    border: 1px solid #3a3a66;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  #dlg-msg { min-height: 1.45em; color: #4cff7a; }
+  #dlg .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  #dlg button {
+    min-height: 44px;
+    padding: 8px 16px;
+    font: bold 15px ui-monospace, Menlo, Consolas, monospace;
+    color: #e8e8ff;
+    background: #1c1c40;
+    border: 2px solid #3a3a66;
+    cursor: pointer;
+  }
+  #dlg button:focus-visible { outline: 2px solid #ffd23f; outline-offset: 2px; }
+  #dlg #dlg-ok { color: #4cff7a; border-color: #4cff7a; }
+  noscript { color: #e8e8ff; }
 </style>
 </head>
 <body>
 <canvas id="game" tabindex="0" aria-label="Sternenwacht – Spielfeld"></canvas>
+<p id="rotate">Tipp: Halte dein Handy quer, dann wird das Spielfeld größer.</p>
+<div id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+  <div class="box">
+    <h2 id="dlg-title"></h2>
+    <p id="dlg-text"></p>
+    <textarea id="dlg-code" spellcheck="false" autocomplete="off" aria-label="Spielstand-Code"></textarea>
+    <p id="dlg-msg" aria-live="polite"></p>
+    <div class="row">
+      <button id="dlg-ok" type="button"></button>
+      <button id="dlg-close" type="button">Schließen</button>
+    </div>
+  </div>
+</div>
 <noscript>Sternenwacht braucht JavaScript.</noscript>
 <script>
 // ---- js/data.js ----
@@ -43,6 +128,11 @@
 // Spieldaten: Schiffe, Upgrades, Powerups, Gegner.
 const W = 384;
 const H = 288;
+
+// Bei jeder neuen Version erhöhen (wird im Hauptmenü angezeigt).
+const GAME_VERSION = '1.1';
+// Name des Offline-Caches; muss mit CACHE in sw.js übereinstimmen.
+const PWA_CACHE = 'sternenwacht-v1';
 
 const COL = {
   bg: '#07071a',
@@ -838,6 +928,7 @@ const Audio8 = (() => {
 // Claude-Artefakt, wird er zusätzlich serverseitig pro Person gesichert.
 const Save = (() => {
   const KEY = 'sternenwacht.save.v1';
+  const CODE_PREFIX = 'STW1-';
 
   const defaults = () => ({
     v: 1,
@@ -904,6 +995,32 @@ const Save = (() => {
       this.save();
     },
     initCloud,
+
+    // Spielstand als Text-Code, um ihn auf ein anderes Gerät mitzunehmen.
+    exportCode() {
+      const bytes = new TextEncoder().encode(JSON.stringify(this.data));
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      return CODE_PREFIX + btoa(bin);
+    },
+
+    // Lädt einen Code. Die Optionen (Ton usw.) dieses Geräts bleiben erhalten.
+    importCode(code) {
+      try {
+        code = String(code).replace(/\s+/g, '');
+        if (!code.startsWith(CODE_PREFIX)) return false;
+        const bin = atob(code.slice(CODE_PREFIX.length));
+        const raw = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+        if (!raw || typeof raw !== 'object' || typeof raw.credits !== 'number') return false;
+        const opts = this.data.opts;
+        this.data = sanitize(raw);
+        this.data.opts = opts;
+        this.save();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
   };
 
   function writeLocal(data) {
@@ -977,12 +1094,16 @@ const Save = (() => {
 const Input = (() => {
   const down = new Set();
   const pressed = new Set();
-  const pointer = { x: W / 2, y: H / 2, down: false, clicked: false, moved: false, used: false };
+  const pointer = { x: W / 2, y: H / 2, down: false, clicked: false, moved: false, used: false, type: 'mouse', downId: 0, startX: 0, startY: 0 };
   let canvas = null;
 
   const BLOCK = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Enter']);
 
+  // Solange das Export/Import-Fenster offen ist, gehören die Tasten dem Textfeld.
+  const dialogOpen = () => typeof Dialog !== 'undefined' && Dialog.open;
+
   function onKey(e, isDown) {
+    if (dialogOpen()) return;
     const code = e.code || e.key;
     if (BLOCK.has(code)) e.preventDefault();
     if (isDown) {
@@ -1012,6 +1133,10 @@ const Input = (() => {
       e.preventDefault();
       c.focus();
       toGame(e);
+      pointer.type = e.pointerType || 'mouse';
+      pointer.downId++;
+      pointer.startX = pointer.x;
+      pointer.startY = pointer.y;
       pointer.down = true;
       pointer.moved = true;
       pointer.used = true;
@@ -1027,6 +1152,7 @@ const Input = (() => {
       pointer.moved = true;
     });
     const up = (e) => {
+      Audio8.ensure();
       if (pointer.down) {
         toGame(e);
         pointer.clicked = true;
@@ -1043,6 +1169,11 @@ const Input = (() => {
   return {
     pointer,
     attach,
+    clear() {
+      down.clear();
+      pressed.clear();
+      pointer.down = false;
+    },
     isDown: (...codes) => codes.some((c) => down.has(c)),
     wasPressed: (...codes) => codes.some((c) => pressed.has(c)),
     endFrame() {
@@ -1189,6 +1320,9 @@ class Run {
     this.sinceDrop = 0;
     this.over = false;
     this.summary = null;
+    this.touchId = -1;
+    this.touchX = 0;
+    this.touchPending = 0;
     this.nextWave();
   }
 
@@ -1379,13 +1513,34 @@ class Run {
     if (Input.isDown('ArrowRight', 'KeyD')) mv += 1;
     let fire = Input.isDown('Space', 'ArrowUp', 'KeyW') || Save.data.opts.autofire;
     const ptr = Input.pointer;
+    let dx = mv * this.st.speed * dt;
     if (ptr.down) {
-      const dx = ptr.x - p.x;
-      mv = Math.abs(dx) > 1.5 ? clamp(dx / 10, -1, 1) : 0;
       fire = true;
+      if (ptr.type === 'mouse') {
+        // Maus: zum Zeiger fliegen
+        const d = ptr.x - p.x;
+        mv = Math.abs(d) > 1.5 ? clamp(d / 10, -1, 1) : 0;
+        dx = mv * this.st.speed * dt;
+      } else {
+        // Touch: Das Schiff folgt der Wischbewegung des Fingers – egal, wo er liegt,
+        // so verdeckt der Finger das Schiff nicht.
+        if (this.touchId !== ptr.downId) {
+          this.touchId = ptr.downId;
+          this.touchX = ptr.x;
+          this.touchPending = 0;
+        }
+        this.touchPending += (ptr.x - this.touchX) * 1.5;
+        this.touchX = ptr.x;
+        const max = this.st.speed * 2.5 * dt;
+        dx = clamp(this.touchPending, -max, max);
+        this.touchPending -= dx;
+        mv = Math.sign(dx);
+      }
     }
+    const nx = clamp(p.x + dx, 8, W - 8);
+    if (nx !== p.x + dx) this.touchPending = 0;
     p.mv = mv;
-    p.x = clamp(p.x + mv * this.st.speed * dt, 8, W - 8);
+    p.x = nx;
     p.cd -= dt;
     if (fire && p.cd <= 0) {
       this.fire();
@@ -2281,7 +2436,13 @@ class Run {
 
   drawHud(ctx) {
     const p = this.p;
-    Font.draw(ctx, String(this.score).padStart(6, '0'), 4, 3, COL.ui, { shadow: COL.shadow });
+    // Pause-Knopf (für Touch-Geräte ohne Tastatur)
+    ctx.fillStyle = COL.faint;
+    ctx.fillRect(3, 2, 9, 9);
+    ctx.fillStyle = COL.ui;
+    ctx.fillRect(5, 4, 2, 5);
+    ctx.fillRect(8, 4, 2, 5);
+    Font.draw(ctx, String(this.score).padStart(6, '0'), 16, 3, COL.ui, { shadow: COL.shadow });
     Font.draw(ctx, 'WELLE ' + this.wave, W / 2, 3, this.wave % 5 === 0 ? COL.bad : COL.accent, { align: 'center', shadow: COL.shadow });
     Font.draw(ctx, Math.floor(this.credits) + ' ¤', W - 4, 3, COL.accent, { align: 'right', shadow: COL.shadow });
 
@@ -2373,6 +2534,10 @@ const App = {
   time: 0,
   confirmReset: false,
   bought: null, // { id, t } – kurzer Kauf-Effekt
+  updateReady: false, // eine neue Version liegt im Offline-Speicher bereit
+  applyUpdate() {
+    location.reload();
+  },
 
   go(state) {
     this.state = state;
@@ -2435,6 +2600,9 @@ const Screens = {
     items.forEach(([label, fn, color], i) => {
       if (UI.button(ctx, label, bx, 92 + i * 20, 150, 17, { color })) fn();
     });
+    if (App.updateReady && UI.button(ctx, 'UPDATE BEREIT - NEU STARTEN', W / 2 - 95, H - 25, 190, 17, { color: COL.good })) {
+      App.applyUpdate();
+    }
     UI.end();
 
     const d = Save.data;
@@ -2446,7 +2614,11 @@ const Screens = {
     const sy = 228 + Math.round(Math.sin(t * 3) * 2);
     ctx.drawImage(spr.img, W / 2 - spr.w, sy, spr.w * 2, spr.h * 2);
     Font.draw(ctx, ship.name, W / 2, sy + spr.h * 2 + 4, COL.dim, { align: 'center' });
-    Font.draw(ctx, '↑↓ WÄHLEN   ENTER/LEERTASTE OK', W / 2, H - 10, COL.faint, { align: 'center' });
+    if (!App.updateReady) {
+      const hint = Input.pointer.type === 'mouse' ? '↑↓ WÄHLEN   ENTER/LEERTASTE OK' : 'TIPPEN ZUM AUSWÄHLEN';
+      Font.draw(ctx, hint, W / 2, H - 10, COL.faint, { align: 'center' });
+    }
+    Font.draw(ctx, 'V' + GAME_VERSION, W - 4, H - 10, COL.faint, { align: 'right' });
   },
 
   // ------------------------------------------------------------ Werkstatt
@@ -2624,7 +2796,7 @@ const Screens = {
       ['AUTOFEUER', 'autofire'],
     ];
     toggles.forEach(([label, key], i) => {
-      const hit = UI.button(ctx, label, bx, 40 + i * 21, bw, 18, {
+      const hit = UI.button(ctx, label, bx, 34 + i * 20, bw, 17, {
         align: 'left',
         sub: onOff(o[key]),
         subColor: o[key] ? COL.good : COL.bad,
@@ -2636,8 +2808,17 @@ const Screens = {
         Save.save();
       }
     });
+    const half = (bw - 6) / 2;
+    if (UI.button(ctx, 'STAND EXPORTIEREN', bx, 117, half, 17, { color: COL.cyan })) {
+      App.confirmReset = false;
+      Dialog.show('export');
+    }
+    if (UI.button(ctx, 'STAND IMPORTIEREN', bx + half + 6, 117, half, 17, { color: COL.cyan })) {
+      App.confirmReset = false;
+      Dialog.show('import');
+    }
     const resetLabel = App.confirmReset ? 'WIRKLICH LÖSCHEN? NOCHMAL DRÜCKEN!' : 'SPIELSTAND LÖSCHEN';
-    if (UI.button(ctx, resetLabel, bx, 40 + 4 * 21 + 6, bw, 18, { color: COL.bad })) {
+    if (UI.button(ctx, resetLabel, bx, 139, bw, 17, { color: COL.bad })) {
       if (App.confirmReset) {
         Save.reset();
         App.confirmReset = false;
@@ -2650,8 +2831,8 @@ const Screens = {
     UI.end();
 
     const s = Save.data.stats;
-    UI.panel(ctx, bx, 162, bw, 72);
-    Font.draw(ctx, 'STATISTIK', bx + 10, 168, COL.accent);
+    UI.panel(ctx, bx, 164, bw, 70);
+    Font.draw(ctx, 'STATISTIK', bx + 10, 169, COL.accent);
     const rows = [
       ['EINSÄTZE', s.runs],
       ['BESIEGTE GEGNER', s.kills],
@@ -2660,8 +2841,8 @@ const Screens = {
       ['BESTE WELLE', Save.data.best.wave],
     ];
     rows.forEach(([k, v], i) => {
-      Font.draw(ctx, k, bx + 10, 180 + i * 10, COL.dim);
-      Font.draw(ctx, String(v), bx + bw - 10, 180 + i * 10, COL.ui, { align: 'right' });
+      Font.draw(ctx, k, bx + 10, 181 + i * 10, COL.dim);
+      Font.draw(ctx, String(v), bx + bw - 10, 181 + i * 10, COL.ui, { align: 'right' });
     });
   },
 
@@ -2673,8 +2854,9 @@ const Screens = {
       ['STEUERUNG', COL.accent],
       ['← → ODER A D ......... FLIEGEN', COL.ui],
       ['LEERTASTE / W / ↑ .... SCHIESSEN (HALTEN)', COL.ui],
-      ['ESC / P .............. PAUSE', COL.ui],
-      ['MAUS / TOUCH: GEDRÜCKT HALTEN = FLIEGEN + FEUERN', COL.ui],
+      ['ESC / P / KNOPF OBEN LINKS .. PAUSE', COL.ui],
+      ['MAUS: GEDRÜCKT HALTEN = HINFLIEGEN + FEUERN', COL.ui],
+      ['TOUCH: FINGER AUFLEGEN UND WISCHEN = FLIEGEN + FEUERN', COL.ui],
       ['', COL.ui],
       ['ZIEL', COL.accent],
       ['ÜBERLEBE SO VIELE WELLEN WIE MÖGLICH. JEDE 5. WELLE', COL.ui],
@@ -2685,13 +2867,13 @@ const Screens = {
     ];
     lines.forEach(([l, c], i) => Font.draw(ctx, l, 16, 36 + i * 10, c));
 
-    Font.draw(ctx, 'POWERUPS', 16, 162, COL.accent);
+    Font.draw(ctx, 'POWERUPS', 16, 168, COL.accent);
     const keys = Object.keys(POWERUPS);
     keys.forEach((k, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
       const x = 22 + col * 180;
-      const y = 178 + row * 14;
+      const y = 184 + row * 14;
       drawCapsule(ctx, x, y + 3, k, App.time);
       Font.draw(ctx, POWERUPS[k].name, x + 10, y, COL.ui);
     });
@@ -2799,6 +2981,97 @@ function applyAudioOptions() {
 }
 </script>
 <script>
+// ---- js/dialog.js ----
+'use strict';
+// Fenster zum Exportieren/Importieren des Spielstands (normales HTML über dem Spielfeld,
+// damit man den Code bequem kopieren und einfügen kann).
+const Dialog = (() => {
+  const $ = (id) => document.getElementById(id);
+  const api = { open: false, show, close, init };
+  let mode = null;
+
+  function show(m) {
+    mode = m;
+    api.open = true;
+    Input.clear();
+    $('dlg').hidden = false;
+    $('dlg-msg').textContent = '';
+    const code = $('dlg-code');
+    if (m === 'export') {
+      $('dlg-title').textContent = 'Spielstand exportieren';
+      $('dlg-text').textContent =
+        'Kopiere diesen Code und füge ihn auf dem anderen Gerät unter Optionen → Stand importieren ein. Er eignet sich auch als Sicherung.';
+      code.value = Save.exportCode();
+      code.readOnly = true;
+      $('dlg-ok').textContent = 'Kopieren';
+      code.focus();
+      code.select();
+    } else {
+      $('dlg-title').textContent = 'Spielstand importieren';
+      $('dlg-text').textContent =
+        'Füge hier deinen Code ein. Achtung: Der aktuelle Spielstand auf diesem Gerät wird dabei ersetzt.';
+      code.value = '';
+      code.readOnly = false;
+      $('dlg-ok').textContent = 'Laden';
+      code.focus();
+    }
+  }
+
+  function close() {
+    $('dlg').hidden = true;
+    api.open = false;
+    Input.clear();
+    $('game').focus();
+  }
+
+  function copy(text) {
+    const msg = $('dlg-msg');
+    const done = () => (msg.textContent = 'Kopiert!');
+    const manual = () => {
+      $('dlg-code').select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch (e) {
+        ok = false;
+      }
+      msg.textContent = ok ? 'Kopiert!' : 'Bitte den markierten Code selbst kopieren.';
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, manual);
+    else manual();
+  }
+
+  function ok() {
+    const code = $('dlg-code');
+    if (mode === 'export') {
+      copy(code.value);
+      return;
+    }
+    if (Save.importCode(code.value)) {
+      $('dlg-msg').textContent = 'Spielstand geladen!';
+      Audio8.play('buy');
+      setTimeout(close, 900);
+    } else {
+      $('dlg-msg').textContent = 'Ungültiger Code. Bitte den ganzen Code einfügen.';
+      Audio8.play('deny');
+    }
+  }
+
+  function init() {
+    $('dlg-ok').addEventListener('click', ok);
+    $('dlg-close').addEventListener('click', close);
+    $('dlg').addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      }
+    });
+  }
+
+  return api;
+})();
+</script>
+<script>
 // ---- js/main.js ----
 'use strict';
 // Start, Hauptschleife, Sternenhimmel und Skalierung.
@@ -2809,19 +3082,70 @@ function applyAudioOptions() {
   canvas.height = H;
   ctx.imageSmoothingEnabled = false;
 
+  // Größtmögliche Darstellung; Ränder für Notch/Kamera-Ausschnitt (safe-area) und den
+  // Hinweis zum Querformat werden abgezogen.
   function resize() {
-    const s = Math.min(window.innerWidth / W, window.innerHeight / H);
+    const cs = getComputedStyle(document.body);
+    const px = (v) => parseFloat(v) || 0;
+    const hint = document.getElementById('rotate');
+    const hintH = hint && hint.offsetHeight ? hint.offsetHeight + 12 : 0;
+    const aw = window.innerWidth - px(cs.paddingLeft) - px(cs.paddingRight);
+    const ah = window.innerHeight - px(cs.paddingTop) - px(cs.paddingBottom) - hintH;
+    const s = Math.min(aw / W, ah / H);
     const scale = s >= 2 ? Math.floor(s) : Math.max(0.5, s);
     canvas.style.width = Math.floor(W * scale) + 'px';
     canvas.style.height = Math.floor(H * scale) + 'px';
   }
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 200));
   resize();
 
   Save.load();
   applyAudioOptions();
   Save.onExternalLoad = applyAudioOptions;
   Input.attach(canvas);
+  Dialog.init();
+
+  // Offline-Modus und Updates (nur als Web-App über https, nicht beim Öffnen als Datei)
+  const pwa =
+    'serviceWorker' in navigator &&
+    window.isSecureContext &&
+    location.protocol !== 'file:' &&
+    !!document.querySelector('link[rel="manifest"]') &&
+    !!window.caches;
+  if (pwa) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Der Service Worker setzt einen Merker mit Zeitstempel, wenn er beim Nachprüfen
+    // neue Dateien gefunden hat. Nur Merker aus dieser Sitzung zählen – ältere stammen
+    // von einem Update, das jetzt schon läuft.
+    const FLAG = './__update__';
+    const since = (performance.timeOrigin || Date.now()) - 1000;
+    const checkUpdate = () =>
+      caches
+        .open(PWA_CACHE)
+        .then((c) => c.match(FLAG))
+        .then((r) => (r ? r.text() : ''))
+        .then((t) => {
+          if (t && Number(t) >= since) App.updateReady = true;
+        })
+        .catch(() => {});
+    setTimeout(checkUpdate, 2000);
+    setInterval(checkUpdate, 10000);
+    App.applyUpdate = () => {
+      const go = () => location.reload();
+      caches
+        .open(PWA_CACHE)
+        .then((c) => c.delete(FLAG))
+        .then(go, go);
+    };
+  }
+
+  // Pause-Knopf oben links (für Touch); Start und Ende des Tippens müssen darauf liegen.
+  const onPauseButton = (x, y) => x < 26 && y < 20;
+  function pauseTapped() {
+    const p = Input.pointer;
+    return p.clicked && onPauseButton(p.x, p.y) && onPauseButton(p.startX, p.startY);
+  }
 
   // Sternenhimmel mit drei Ebenen
   const STAR_COLORS = ['#26264a', '#55558f', '#c8c8ff'];
@@ -2871,7 +3195,7 @@ function applyAudioOptions() {
 
     try {
       if (playing) {
-        if (Input.wasPressed('Escape', 'KeyP')) {
+        if (Input.wasPressed('Escape', 'KeyP') || pauseTapped()) {
           App.go('pause');
           App.run.draw(ctx);
         } else {

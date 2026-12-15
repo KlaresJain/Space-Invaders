@@ -3,6 +3,7 @@
 // Claude-Artefakt, wird er zusätzlich serverseitig pro Person gesichert.
 const Save = (() => {
   const KEY = 'sternenwacht.save.v1';
+  const CODE_PREFIX = 'STW1-';
 
   const defaults = () => ({
     v: 1,
@@ -69,6 +70,32 @@ const Save = (() => {
       this.save();
     },
     initCloud,
+
+    // Spielstand als Text-Code, um ihn auf ein anderes Gerät mitzunehmen.
+    exportCode() {
+      const bytes = new TextEncoder().encode(JSON.stringify(this.data));
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      return CODE_PREFIX + btoa(bin);
+    },
+
+    // Lädt einen Code. Die Optionen (Ton usw.) dieses Geräts bleiben erhalten.
+    importCode(code) {
+      try {
+        code = String(code).replace(/\s+/g, '');
+        if (!code.startsWith(CODE_PREFIX)) return false;
+        const bin = atob(code.slice(CODE_PREFIX.length));
+        const raw = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+        if (!raw || typeof raw !== 'object' || typeof raw.credits !== 'number') return false;
+        const opts = this.data.opts;
+        this.data = sanitize(raw);
+        this.data.opts = opts;
+        this.save();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
   };
 
   function writeLocal(data) {

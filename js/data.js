@@ -3,6 +3,11 @@
 const W = 384;
 const H = 288;
 
+// Bei jeder neuen Version erhöhen (wird im Hauptmenü angezeigt).
+const GAME_VERSION = '1.1';
+// Name des Offline-Caches; muss mit CACHE in sw.js übereinstimmen.
+const PWA_CACHE = 'sternenwacht-v1';
+
 const COL = {
   bg: '#07071a',
   ui: '#e8e8ff',

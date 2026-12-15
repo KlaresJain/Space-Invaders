@@ -43,6 +43,9 @@ class Run {
     this.sinceDrop = 0;
     this.over = false;
     this.summary = null;
+    this.touchId = -1;
+    this.touchX = 0;
+    this.touchPending = 0;
     this.nextWave();
   }
 
@@ -233,13 +236,34 @@ class Run {
     if (Input.isDown('ArrowRight', 'KeyD')) mv += 1;
     let fire = Input.isDown('Space', 'ArrowUp', 'KeyW') || Save.data.opts.autofire;
     const ptr = Input.pointer;
+    let dx = mv * this.st.speed * dt;
     if (ptr.down) {
-      const dx = ptr.x - p.x;
-      mv = Math.abs(dx) > 1.5 ? clamp(dx / 10, -1, 1) : 0;
       fire = true;
+      if (ptr.type === 'mouse') {
+        // Maus: zum Zeiger fliegen
+        const d = ptr.x - p.x;
+        mv = Math.abs(d) > 1.5 ? clamp(d / 10, -1, 1) : 0;
+        dx = mv * this.st.speed * dt;
+      } else {
+        // Touch: Das Schiff folgt der Wischbewegung des Fingers – egal, wo er liegt,
+        // so verdeckt der Finger das Schiff nicht.
+        if (this.touchId !== ptr.downId) {
+          this.touchId = ptr.downId;
+          this.touchX = ptr.x;
+          this.touchPending = 0;
+        }
+        this.touchPending += (ptr.x - this.touchX) * 1.5;
+        this.touchX = ptr.x;
+        const max = this.st.speed * 2.5 * dt;
+        dx = clamp(this.touchPending, -max, max);
+        this.touchPending -= dx;
+        mv = Math.sign(dx);
+      }
     }
+    const nx = clamp(p.x + dx, 8, W - 8);
+    if (nx !== p.x + dx) this.touchPending = 0;
     p.mv = mv;
-    p.x = clamp(p.x + mv * this.st.speed * dt, 8, W - 8);
+    p.x = nx;
     p.cd -= dt;
     if (fire && p.cd <= 0) {
       this.fire();
@@ -1135,7 +1159,13 @@ class Run {
 
   drawHud(ctx) {
     const p = this.p;
-    Font.draw(ctx, String(this.score).padStart(6, '0'), 4, 3, COL.ui, { shadow: COL.shadow });
+    // Pause-Knopf (für Touch-Geräte ohne Tastatur)
+    ctx.fillStyle = COL.faint;
+    ctx.fillRect(3, 2, 9, 9);
+    ctx.fillStyle = COL.ui;
+    ctx.fillRect(5, 4, 2, 5);
+    ctx.fillRect(8, 4, 2, 5);
+    Font.draw(ctx, String(this.score).padStart(6, '0'), 16, 3, COL.ui, { shadow: COL.shadow });
     Font.draw(ctx, 'WELLE ' + this.wave, W / 2, 3, this.wave % 5 === 0 ? COL.bad : COL.accent, { align: 'center', shadow: COL.shadow });
     Font.draw(ctx, Math.floor(this.credits) + ' ¤', W - 4, 3, COL.accent, { align: 'right', shadow: COL.shadow });
 

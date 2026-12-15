@@ -7,6 +7,10 @@ const App = {
   time: 0,
   confirmReset: false,
   bought: null, // { id, t } – kurzer Kauf-Effekt
+  updateReady: false, // eine neue Version liegt im Offline-Speicher bereit
+  applyUpdate() {
+    location.reload();
+  },
 
   go(state) {
     this.state = state;
@@ -69,6 +73,9 @@ const Screens = {
     items.forEach(([label, fn, color], i) => {
       if (UI.button(ctx, label, bx, 92 + i * 20, 150, 17, { color })) fn();
     });
+    if (App.updateReady && UI.button(ctx, 'UPDATE BEREIT - NEU STARTEN', W / 2 - 95, H - 25, 190, 17, { color: COL.good })) {
+      App.applyUpdate();
+    }
     UI.end();
 
     const d = Save.data;
@@ -80,7 +87,11 @@ const Screens = {
     const sy = 228 + Math.round(Math.sin(t * 3) * 2);
     ctx.drawImage(spr.img, W / 2 - spr.w, sy, spr.w * 2, spr.h * 2);
     Font.draw(ctx, ship.name, W / 2, sy + spr.h * 2 + 4, COL.dim, { align: 'center' });
-    Font.draw(ctx, '↑↓ WÄHLEN   ENTER/LEERTASTE OK', W / 2, H - 10, COL.faint, { align: 'center' });
+    if (!App.updateReady) {
+      const hint = Input.pointer.type === 'mouse' ? '↑↓ WÄHLEN   ENTER/LEERTASTE OK' : 'TIPPEN ZUM AUSWÄHLEN';
+      Font.draw(ctx, hint, W / 2, H - 10, COL.faint, { align: 'center' });
+    }
+    Font.draw(ctx, 'V' + GAME_VERSION, W - 4, H - 10, COL.faint, { align: 'right' });
   },
 
   // ------------------------------------------------------------ Werkstatt
@@ -258,7 +269,7 @@ const Screens = {
       ['AUTOFEUER', 'autofire'],
     ];
     toggles.forEach(([label, key], i) => {
-      const hit = UI.button(ctx, label, bx, 40 + i * 21, bw, 18, {
+      const hit = UI.button(ctx, label, bx, 34 + i * 20, bw, 17, {
         align: 'left',
         sub: onOff(o[key]),
         subColor: o[key] ? COL.good : COL.bad,
@@ -270,8 +281,17 @@ const Screens = {
         Save.save();
       }
     });
+    const half = (bw - 6) / 2;
+    if (UI.button(ctx, 'STAND EXPORTIEREN', bx, 117, half, 17, { color: COL.cyan })) {
+      App.confirmReset = false;
+      Dialog.show('export');
+    }
+    if (UI.button(ctx, 'STAND IMPORTIEREN', bx + half + 6, 117, half, 17, { color: COL.cyan })) {
+      App.confirmReset = false;
+      Dialog.show('import');
+    }
     const resetLabel = App.confirmReset ? 'WIRKLICH LÖSCHEN? NOCHMAL DRÜCKEN!' : 'SPIELSTAND LÖSCHEN';
-    if (UI.button(ctx, resetLabel, bx, 40 + 4 * 21 + 6, bw, 18, { color: COL.bad })) {
+    if (UI.button(ctx, resetLabel, bx, 139, bw, 17, { color: COL.bad })) {
       if (App.confirmReset) {
         Save.reset();
         App.confirmReset = false;
@@ -284,8 +304,8 @@ const Screens = {
     UI.end();
 
     const s = Save.data.stats;
-    UI.panel(ctx, bx, 162, bw, 72);
-    Font.draw(ctx, 'STATISTIK', bx + 10, 168, COL.accent);
+    UI.panel(ctx, bx, 164, bw, 70);
+    Font.draw(ctx, 'STATISTIK', bx + 10, 169, COL.accent);
     const rows = [
       ['EINSÄTZE', s.runs],
       ['BESIEGTE GEGNER', s.kills],
@@ -294,8 +314,8 @@ const Screens = {
       ['BESTE WELLE', Save.data.best.wave],
     ];
     rows.forEach(([k, v], i) => {
-      Font.draw(ctx, k, bx + 10, 180 + i * 10, COL.dim);
-      Font.draw(ctx, String(v), bx + bw - 10, 180 + i * 10, COL.ui, { align: 'right' });
+      Font.draw(ctx, k, bx + 10, 181 + i * 10, COL.dim);
+      Font.draw(ctx, String(v), bx + bw - 10, 181 + i * 10, COL.ui, { align: 'right' });
     });
   },
 
@@ -307,8 +327,9 @@ const Screens = {
       ['STEUERUNG', COL.accent],
       ['← → ODER A D ......... FLIEGEN', COL.ui],
       ['LEERTASTE / W / ↑ .... SCHIESSEN (HALTEN)', COL.ui],
-      ['ESC / P .............. PAUSE', COL.ui],
-      ['MAUS / TOUCH: GEDRÜCKT HALTEN = FLIEGEN + FEUERN', COL.ui],
+      ['ESC / P / KNOPF OBEN LINKS .. PAUSE', COL.ui],
+      ['MAUS: GEDRÜCKT HALTEN = HINFLIEGEN + FEUERN', COL.ui],
+      ['TOUCH: FINGER AUFLEGEN UND WISCHEN = FLIEGEN + FEUERN', COL.ui],
       ['', COL.ui],
       ['ZIEL', COL.accent],
       ['ÜBERLEBE SO VIELE WELLEN WIE MÖGLICH. JEDE 5. WELLE', COL.ui],
@@ -319,13 +340,13 @@ const Screens = {
     ];
     lines.forEach(([l, c], i) => Font.draw(ctx, l, 16, 36 + i * 10, c));
 
-    Font.draw(ctx, 'POWERUPS', 16, 162, COL.accent);
+    Font.draw(ctx, 'POWERUPS', 16, 168, COL.accent);
     const keys = Object.keys(POWERUPS);
     keys.forEach((k, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
       const x = 22 + col * 180;
-      const y = 178 + row * 14;
+      const y = 184 + row * 14;
       drawCapsule(ctx, x, y + 3, k, App.time);
       Font.draw(ctx, POWERUPS[k].name, x + 10, y, COL.ui);
     });
