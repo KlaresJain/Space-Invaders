@@ -1,8 +1,10 @@
 # Sternenwacht
 
 Ein kleiner Retro-Weltraum-Shooter im Pixel-Look, direkt im Browser spielbar.
-Wehre Welle um Welle von Alien-Formationen ab, besiege alle 5 Wellen einen Boss,
-sammle Münzen und kaufe dir davon dauerhafte Upgrades und neue Schiffe.
+Sichere fünf Sektoren mit eigenen Bossen und Spezialeinheiten, baue auf dem
+Planeten Kepler-4b deine Basis aus, rüste deine Schiffe mit Modulen aus und
+stelle dich danach dem endlosen Tiefraum. Das ausführliche Design steht in
+[KONZEPT.md](KONZEPT.md).
 
 ## Starten
 
@@ -58,22 +60,60 @@ In den Optionen lässt sich auch **Autofeuer** einschalten.
 
 ## Spielprinzip
 
-- **Wellen:** Jede Welle wird größer und schneller, neue Gegnertypen kommen dazu:
-  Drohnen, gepanzerte Käfer, Sturzflieger, zielende Geschütz-Untertassen und
-  Kristall-Elites. Erreicht die Formation den Boden, kostet das ein Leben.
-- **Bosse:** Jede 5. Welle erscheint ein Boss mit eigenem Angriffsmuster:
-  - *Wächter*: Fächerschüsse, ruft Drohnen herbei
-  - *Krake*: gezielte Salven und eine Sprinkler-Spirale
-  - *Festung*: Geschütztürme und ein angekündigter Laserstrahl
+Ablauf: **Sternenkarte** → Sektor wählen → Einsatz (4 Wellen + Boss) → zurück zur
+**Basis** → bauen, verbessern, ausrüsten → nächster Einsatz.
 
-  Unter 50 % Leben werden Bosse wütend. Danach beginnt der Zyklus stärker
-  und in neuen Farben von vorn.
-- **Kurier:** Ab und zu fliegt oben ein Bonus-Schiff vorbei; abgeschossen lässt es
-  ein Powerup und Münzen fallen.
-- **Belohnungen:** Gegner lassen Münzen fallen (später mehr wert). Dazu gibt es
-  einen Bonus für jede geschaffte Welle, eine große Belohnung für jeden Boss und
-  am Ende einen **Durchhalte-Bonus**, der mit jeder überlebten Welle stark wächst.
-  Wer aufgibt (Pause → Aufgeben), behält seine Credits.
+### Sektoren
+
+| # | Sektor | Spezialeinheit | Boss |
+| --- | --- | --- | --- |
+| 1 | Kepler-Gürtel | **Teiler**: zerfällt in zwei Splitter | **Wächter**: Fächerschüsse, ruft Drohnen |
+| 2 | Orun-Nebel | **Tarnjäger**: wird unsichtbar und unverwundbar | **Krake**: Salven und Sprinkler-Spirale |
+| 3 | Eisring Thule | **Schildträger**: Schild fängt Treffer ab | **Kerkermeister**: Feuerringe, Begleitjäger, hält Händler Vex gefangen |
+| 4 | Glutsonne Ignis | **Bomber**: Bomben zerplatzen in Splitter (abschießbar) | **Festung**: Geschütztürme und Laser |
+| 5 | Die Leere | **Phasenspringer**: teleportiert sich und feuert | **Schlund**: Endboss in drei Phasen |
+
+Jeder Sektor hat einen eigenen Hintergrund. Gesicherte Sektoren lassen sich erneut
+fliegen, um Credits zu sammeln. Nach Sektor 5 öffnet sich der **Tiefraum**: endlose
+Wellen, in denen alle Bosse und Spezialeinheiten immer stärker wiederkehren.
+
+**Belohnungen:** Münzen der Gegner, ein Bonus pro Welle und Boss, ein
+Durchhalte-Bonus und beim Sichern eines Sektors ein Sektor-Bonus (beim ersten Mal
+deutlich größer). Beim ersten Sichern gibt es außerdem Freischaltungen: Gebäude,
+Module und Upgrades. Wer aufgibt (Pause → Aufgeben), behält seine Credits.
+
+### Basis auf Kepler-4b (ab Sektor 1)
+
+| Gebäude | ab Sektor | Wirkung (Stufe 1–3) |
+| --- | --- | --- |
+| Hangar | 1 | Upgrades kaufen (bis Stufe 2 / 5 / Maximum) und Schiffe mit Modulen ausrüsten; Stufe 3 gibt +1 Modulplatz |
+| Erzmine | 1 | fördert auch ohne Spielen Credits (40 / 90 / 180 pro Stunde), in der Basis einsammeln |
+| Labor | 2 | baut Module bis Mk I / II / III |
+| Handelsposten | 3 | vom befreiten Händler Vex; verkauft neue Schiffe |
+| Schildturm | 4 | jeder Einsatz startet mit 1 / 2 / 3 Schildladungen |
+
+### Module
+
+| Modul | Wirkung |
+| --- | --- |
+| Auto-Kanone | feuert langsam und gezielt auf den nächsten Gegner (Mk I gibt es nach Sektor 1 geschenkt) |
+| Flak | schießt feindliche Geschosse in der Nähe ab |
+| Sammeldrohne | sammelt Münzen und Powerups ein |
+| Reparaturdrohne | rettet dich einmal pro Einsatz vor dem Tod |
+| Schildgenerator | lädt regelmäßig eine Schildladung auf |
+| Raketenwerfer | feuert zielsuchende Raketen mit hohem Schaden |
+| Orbit-Drohne | kreist um das Schiff, blockt Geschosse, rammt Gegner |
+
+### Schiffe (beim Händler)
+
+| Schiff | Preis | Modulplätze | Besonderheit |
+| --- | --- | --- | --- |
+| Spatz | – | 1 | Einzelschuss, Standardschiff |
+| Zwilling | 1.200 | 2 | zwei parallele Kanonen |
+| Fächer | 2.500 | 2 | 3er-Fächerschuss |
+| Lanze | 4.500 | 2 | schwere Bolzen, doppelter Schaden, durchschlagen Gegner (Handelsposten Stufe 2) |
+| Hornisse | 7.000 | 3 | schnell, zielsuchende Raketen (Handelsposten Stufe 2) |
+| Phönix | 12.000 | 3 | 5er-Flammenfächer (Handelsposten Stufe 3) |
 
 ### Powerups
 
@@ -86,22 +126,12 @@ In den Optionen lässt sich auch **Autofeuer** einschalten.
 | B | Bombe | zerstört alle feindlichen Schüsse und beschädigt alle Gegner |
 | + | Extraleben | +1 Leben (bei vollem Leben gibt es Credits) |
 
-### Werkstatt (dauerhafte Upgrades)
+Ab und zu fliegt oben ein **Kurier** vorbei; abgeschossen lässt er ein Powerup und
+Münzen fallen.
 
-Hülle (+1 Leben), Feuerrate, Triebwerk (Tempo), Präzision (kritische Treffer),
-Startschild, Verstärker (längere Powerups), Glück (mehr Powerups),
-Magnet (Münzen aus größerer Entfernung) und Schatzsucher (+Credits).
-
-### Hangar (Schiffe)
-
-| Schiff | Preis | Besonderheit |
-| --- | --- | --- |
-| Spatz | – | Einzelschuss, Standardschiff |
-| Zwilling | 1.500 | zwei parallele Kanonen |
-| Fächer | 4.000 | 3er-Fächerschuss |
-| Lanze | 7.500 | schwere Bolzen, doppelter Schaden, durchschlagen Gegner |
-| Hornisse | 12.000 | schnell, zielsuchende Raketen |
-| Phönix | 20.000 | 5er-Flammenfächer |
+**Ältere Spielstände** (vor Version 2.0) laden weiter: Credits, Upgrades und Schiffe
+bleiben, die Kampagne beginnt bei Sektor 1, und für das entfallene Upgrade
+„Startschild“ gibt es die Credits zurück.
 
 ## Technik
 
@@ -111,15 +141,17 @@ erzeugt.
 
 ```
 index.html      Einstiegspunkt
-js/data.js      Schiffe, Upgrades, Powerups, Gegnerwerte
+js/data.js      Schiffe, Upgrades, Sektoren, Gebäude, Module, Gegnerwerte
 js/font.js      Pixelschrift
-js/sprites.js   Pixel-Sprites (Schiffe, Gegner, Bosse)
+js/sprites.js   Pixel-Sprites (Schiffe, Gegner, Bosse, Gebäude, Drohnen)
+js/backdrop.js  Hintergründe der Sektoren
 js/audio.js     Soundeffekte und Musik (WebAudio)
 js/save.js      Spielstand
 js/input.js     Tastatur, Maus, Touch
 js/ui.js        Menü-Buttons
-js/game.js      Spielablauf (Wellen, Bosse, Kollisionen, Belohnungen)
-js/screens.js   Menüs: Hauptmenü, Werkstatt, Hangar, Optionen, Ergebnis
+js/game.js      Spielablauf (Wellen, Spezialeinheiten, Bosse, Kollisionen, Belohnungen)
+js/modules.js   Schiffsmodule im Einsatz
+js/screens.js   Menüs: Sternenkarte, Basis, Hangar, Labor, Handelsposten, Ergebnis
 js/dialog.js    Fenster für Spielstand-Export/-Import
 js/main.js      Hauptschleife, Skalierung, Offline-Modus und Updates
 sw.js           Service Worker (offline spielen, Updates erkennen)

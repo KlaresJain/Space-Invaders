@@ -103,6 +103,11 @@ const Audio8 = (() => {
     laser: () => noise({ d: 0.6, f: 6000, f2: 800, v: 0.25, filter: 'bandpass' }),
     gameover: () => [523, 440, 349, 262].forEach((f, i) => tone({ type: 'triangle', f, d: 0.25, v: 0.18, delay: i * 0.2 })),
     victory: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone({ type: 'square', f, d: 0.14, v: 0.08, delay: i * 0.1 })),
+    warp: () => tone({ type: 'triangle', f: 1600, f2: 200, d: 0.16, v: 0.1 }),
+    flak: () => tone({ type: 'square', f: 1800, f2: 1200, d: 0.03, v: 0.05 }),
+    rocket: () => noise({ d: 0.18, f: 1200, f2: 400, v: 0.12, filter: 'lowpass' }),
+    repair: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone({ type: 'triangle', f, d: 0.12, v: 0.16, delay: i * 0.08 })),
+    build: () => [262, 330, 392, 523].forEach((f, i) => tone({ type: 'square', f, d: 0.08, v: 0.1, delay: i * 0.06 })),
   };
 
   const lastPlayed = {};

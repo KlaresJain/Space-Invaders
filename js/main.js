@@ -72,29 +72,6 @@
     return p.clicked && onPauseButton(p.x, p.y) && onPauseButton(p.startX, p.startY);
   }
 
-  // Sternenhimmel mit drei Ebenen
-  const STAR_COLORS = ['#26264a', '#55558f', '#c8c8ff'];
-  const stars = Array.from({ length: 110 }, () => ({
-    x: Math.random() * W,
-    y: Math.random() * H,
-    z: Math.floor(Math.random() * 3),
-  }));
-  function stepStars(dt, speed) {
-    for (const s of stars) {
-      s.y += (s.z + 1) * (s.z + 1) * speed * dt;
-      if (s.y >= H) {
-        s.y -= H;
-        s.x = Math.random() * W;
-      }
-    }
-  }
-  function drawStars() {
-    for (const s of stars) {
-      ctx.fillStyle = STAR_COLORS[s.z];
-      ctx.fillRect(Math.floor(s.x), Math.floor(s.y), 1, s.z === 2 ? 2 : 1);
-    }
-  }
-
   // Pausieren, wenn der Tab verlassen wird; Credits sichern, wenn die Seite schließt.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && App.state === 'play') App.go('pause');
@@ -115,8 +92,8 @@
     ctx.fillStyle = COL.bg;
     ctx.fillRect(0, 0, W, H);
     const playing = App.state === 'play';
-    stepStars(dt, playing ? 12 : App.state === 'pause' ? 0 : 6);
-    drawStars();
+    Backdrop.update(dt, playing ? 12 : App.state === 'pause' ? 0 : 6);
+    Backdrop.draw(ctx);
 
     try {
       if (playing) {
@@ -135,7 +112,7 @@
           App.run.draw(ctx);
           if (App.run.over) {
             App.summary = App.run.finish();
-            App.go('results');
+            App.go(App.summary.completed ? 'sectorDone' : 'results');
           }
         }
       } else {

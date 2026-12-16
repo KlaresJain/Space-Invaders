@@ -13,4 +13,7 @@ Großbuchstaben-Pixelschrift in `js/font.js` gezeichnet; fehlende Zeichen dort e
   Änderungen selbst über `sw.js`. `CACHE` in `sw.js` und `PWA_CACHE` in `js/data.js`
   müssen übereinstimmen.
 - Das Spielstand-Format (`js/save.js`, Schlüssel `sternenwacht.save.v1`) abwärts-
-  kompatibel halten, damit vorhandene Spielstände weiter laden.
+  kompatibel halten, damit vorhandene Spielstände weiter laden. Das Feld `v` im
+  Spielstand ist die Format-Version; Umrechnungen alter Stände stehen in `sanitize`.
+- Spielinhalte (Sektoren, Gebäude, Module, Upgrades, Schiffe) stehen in `js/data.js`;
+  das Design dazu in `KONZEPT.md`.

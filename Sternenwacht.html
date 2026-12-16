@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sternenwacht</title>
 <meta name="claude:search" content="Sternenwacht ist ein Retro-Weltraum-Shooter im Pixel-Stil, gespielt im Browser oder als installierbare Handy-App mit Tastatur, Maus oder Touch. Man verteidigt sich gegen Wellen von Alien-Formationen und Bossen, sammelt Münzen und Powerups und kauft damit dauerhafte Upgrades und neue Schiffe mit anderen Schussmustern. Ein Arcade-Fixed-Shooter mit Fortschrittssystem und Spielstand.">
-<meta name="description" content="Pixel-Weltraum-Shooter mit Wellen, Bossen, Upgrades und Schiffen.">
+<meta name="description" content="Pixel-Weltraum-Shooter mit Sektoren, Bossen, Basisbau und Schiffsmodulen.">
 <meta name="theme-color" content="#07071a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -125,12 +125,12 @@
 <script>
 // ---- js/data.js ----
 'use strict';
-// Spieldaten: Schiffe, Upgrades, Powerups, Gegner.
+// Spieldaten: Sektoren, Schiffe, Upgrades, Gebäude, Module, Powerups, Gegner.
 const W = 384;
 const H = 288;
 
 // Bei jeder neuen Version erhöhen (wird im Hauptmenü angezeigt).
-const GAME_VERSION = '1.1';
+const GAME_VERSION = '2.0';
 // Name des Offline-Caches; muss mit CACHE in sw.js übereinstimmen.
 const PWA_CACHE = 'sternenwacht-v1';
 
@@ -153,6 +153,8 @@ const SHIPS = [
     id: 'spatz',
     name: 'SPATZ',
     cost: 0,
+    slots: 1,
+    trader: 0,
     pattern: 'single',
     lives: 3,
     speed: 105,
@@ -167,7 +169,9 @@ const SHIPS = [
   {
     id: 'zwilling',
     name: 'ZWILLING',
-    cost: 1500,
+    cost: 1200,
+    slots: 2,
+    trader: 1,
     pattern: 'twin',
     lives: 3,
     speed: 100,
@@ -182,7 +186,9 @@ const SHIPS = [
   {
     id: 'faecher',
     name: 'FÄCHER',
-    cost: 4000,
+    cost: 2500,
+    slots: 2,
+    trader: 1,
     pattern: 'spread',
     lives: 3,
     speed: 98,
@@ -197,7 +203,9 @@ const SHIPS = [
   {
     id: 'lanze',
     name: 'LANZE',
-    cost: 7500,
+    cost: 4500,
+    slots: 2,
+    trader: 2,
     pattern: 'lance',
     lives: 4,
     speed: 92,
@@ -212,7 +220,9 @@ const SHIPS = [
   {
     id: 'hornisse',
     name: 'HORNISSE',
-    cost: 12000,
+    cost: 7000,
+    slots: 3,
+    trader: 2,
     pattern: 'homing',
     lives: 3,
     speed: 128,
@@ -227,7 +237,9 @@ const SHIPS = [
   {
     id: 'phoenix',
     name: 'PHÖNIX',
-    cost: 20000,
+    cost: 12000,
+    slots: 3,
+    trader: 3,
     pattern: 'nova',
     lives: 4,
     speed: 112,
@@ -242,20 +254,25 @@ const SHIPS = [
 ];
 const SHIP_BY_ID = Object.fromEntries(SHIPS.map((s) => [s.id, s]));
 
+// sector: ab welchem gesicherten Sektor das Upgrade im Hangar erscheint
 const UPGRADES = [
-  { id: 'hull', name: 'HÜLLE', desc: '+1 MAXIMALES LEBEN', max: 3, costs: [400, 1400, 3500] },
-  { id: 'rate', name: 'FEUERRATE', desc: '+5% SCHNELLER SCHIESSEN', max: 8, base: 120, growth: 1.5 },
-  { id: 'engine', name: 'TRIEBWERK', desc: '+6% FLUGTEMPO', max: 5, base: 100, growth: 1.6 },
-  { id: 'crit', name: 'PRÄZISION', desc: '+5% CHANCE AUF DOPPELTEN SCHADEN', max: 5, base: 200, growth: 1.6 },
-  { id: 'shield', name: 'STARTSCHILD', desc: 'STARTE MIT +1 SCHILDLADUNG', max: 2, costs: [600, 2500] },
-  { id: 'amp', name: 'VERSTÄRKER', desc: '+15% POWERUP-DAUER', max: 5, base: 150, growth: 1.6 },
-  { id: 'luck', name: 'GLÜCK', desc: 'GEGNER LASSEN ÖFTER POWERUPS FALLEN', max: 5, base: 180, growth: 1.6 },
-  { id: 'magnet', name: 'MAGNET', desc: 'MÜNZEN AUS GRÖSSERER ENTFERNUNG EINSAMMELN', max: 4, base: 90, growth: 1.8 },
-  { id: 'treasure', name: 'SCHATZSUCHER', desc: '+10% CREDITS AUS ALLEN QUELLEN', max: 5, base: 250, growth: 1.7 },
+  { id: 'hull', sector: 1, name: 'HÜLLE', desc: '+1 MAXIMALES LEBEN', max: 3, costs: [400, 1400, 3500] },
+  { id: 'rate', sector: 1, name: 'FEUERRATE', desc: '+5% SCHNELLER SCHIESSEN', max: 8, base: 120, growth: 1.5 },
+  { id: 'engine', sector: 1, name: 'TRIEBWERK', desc: '+6% FLUGTEMPO', max: 5, base: 100, growth: 1.6 },
+  { id: 'crit', sector: 2, name: 'PRÄZISION', desc: '+5% CHANCE AUF DOPPELTEN SCHADEN', max: 5, base: 200, growth: 1.6 },
+  { id: 'magnet', sector: 2, name: 'MAGNET', desc: 'MÜNZEN AUS GRÖSSERER ENTFERNUNG EINSAMMELN', max: 4, base: 90, growth: 1.8 },
+  { id: 'amp', sector: 3, name: 'VERSTÄRKER', desc: '+15% POWERUP-DAUER', max: 5, base: 150, growth: 1.6 },
+  { id: 'luck', sector: 3, name: 'GLÜCK', desc: 'GEGNER LASSEN ÖFTER POWERUPS FALLEN', max: 5, base: 180, growth: 1.6 },
+  { id: 'treasure', sector: 4, name: 'SCHATZSUCHER', desc: '+10% CREDITS AUS ALLEN QUELLEN', max: 5, base: 250, growth: 1.7 },
 ];
 
 function upgradeLevel(id) {
   return Save.data.upgrades[id] || 0;
+}
+
+// Wie weit der Hangar Upgrades zulässt (Stufe 1: bis 2, Stufe 2: bis 5, Stufe 3: alles)
+function upgradeCap() {
+  return [0, 2, 5, 99][buildingLevel('hangar')];
 }
 
 function upgradeCost(up, lvl) {
@@ -292,10 +309,228 @@ const ENEMY_TYPES = {
   diver: { hp: 1, pts: 35, coin: 2 },
   gunner: { hp: 1, pts: 30, coin: 2 },
   elite: { hp: 3, pts: 50, coin: 3 },
+  // Spezialeinheiten der Sektoren
+  splitter: { hp: 2, pts: 25, coin: 2, name: 'TEILER' },
+  splitling: { hp: 1, pts: 5, coin: 0 },
+  cloaker: { hp: 2, pts: 40, coin: 3, name: 'TARNJÄGER' },
+  shieldbearer: { hp: 2, pts: 45, coin: 3, name: 'SCHILDTRÄGER' },
+  bomber: { hp: 2, pts: 45, coin: 3, name: 'BOMBER' },
+  phaser: { hp: 2, pts: 55, coin: 3, name: 'PHASENSPRINGER' },
 };
-const ENEMY_ORDER = ['drone', 'brute', 'diver', 'gunner', 'elite'];
+// Von schwach (untere Reihen) nach stark (obere Reihen)
+const ENEMY_ORDER = ['drone', 'splitter', 'brute', 'diver', 'gunner', 'cloaker', 'bomber', 'shieldbearer', 'phaser', 'elite'];
 
-const BOSS_NAMES = ['WÄCHTER', 'KRAKE', 'FESTUNG'];
+const BOSS_NAMES = ['WÄCHTER', 'KRAKE', 'KERKERMEISTER', 'FESTUNG', 'SCHLUND'];
+
+// ---------------------------------------------------------------- Sektoren
+// pool: Gegnertypen dieses Sektors (mit Welle, ab der sie auftauchen)
+// special: Spezialeinheit (in jeder Welle des Sektors dabei)
+const SECTORS = [
+  {
+    id: 1,
+    name: 'KEPLER-GÜRTEL',
+    theme: 'kepler',
+    color: '#5ee7ff',
+    boss: 0,
+    special: 'splitter',
+    pool: { drone: 1, brute: 2, gunner: 3 },
+    desc: 'EIN RUHIGER ASTEROIDENGÜRTEL AM RAND DES REICHS. DIE INVASION BEGINNT HIER.',
+    rewards: [
+      'BASIS AUF PLANET KEPLER-4B',
+      'GEBÄUDE: HANGAR UND ERZMINE',
+      'UPGRADES: HÜLLE, FEUERRATE, TRIEBWERK',
+      'MODUL: AUTO-KANONE MK I (GESCHENK)',
+    ],
+  },
+  {
+    id: 2,
+    name: 'ORUN-NEBEL',
+    theme: 'orun',
+    color: '#ff5ce1',
+    boss: 1,
+    special: 'cloaker',
+    pool: { drone: 1, brute: 1, gunner: 2, diver: 3 },
+    desc: 'IM DICHTEN NEBEL LAUERN JÄGER, DIE SICH UNSICHTBAR MACHEN KÖNNEN.',
+    rewards: ['GEBÄUDE: LABOR (MODULE BAUEN)', 'MODULE: FLAK, SAMMELDROHNE', 'UPGRADES: PRÄZISION, MAGNET'],
+  },
+  {
+    id: 3,
+    name: 'EISRING THULE',
+    theme: 'thule',
+    color: '#b8f5ff',
+    boss: 2,
+    special: 'shieldbearer',
+    pool: { drone: 1, brute: 1, gunner: 1, diver: 2, elite: 4 },
+    desc: 'DER KERKERMEISTER HÄLT HIER DEN HÄNDLER VEX GEFANGEN. BEFREIE IHN!',
+    rewards: ['HÄNDLER VEX ZIEHT IN DEINE BASIS:', 'HANDELSPOSTEN (NEUE SCHIFFE)', 'MODUL: REPARATURDROHNE', 'UPGRADES: VERSTÄRKER, GLÜCK'],
+  },
+  {
+    id: 4,
+    name: 'GLUTSONNE IGNIS',
+    theme: 'ignis',
+    color: '#ff9a3c',
+    boss: 3,
+    special: 'bomber',
+    pool: { drone: 1, brute: 1, gunner: 1, diver: 1, elite: 2, splitter: 3 },
+    desc: 'NAHE DER STERBENDEN SONNE BAUT DER FEIND SEINE FESTUNG.',
+    rewards: ['GEBÄUDE: SCHILDTURM', 'MODULE: SCHILDGENERATOR, RAKETENWERFER', 'UPGRADE: SCHATZSUCHER', 'HANDELSPOSTEN STUFE 2'],
+  },
+  {
+    id: 5,
+    name: 'DIE LEERE',
+    theme: 'leere',
+    color: '#b78cff',
+    boss: 4,
+    special: 'phaser',
+    pool: { drone: 1, brute: 1, gunner: 1, diver: 1, elite: 1, cloaker: 2, shieldbearer: 3 },
+    desc: 'AM SCHWARZEN LOCH WARTET DER SCHLUND - DER URSPRUNG DER INVASION.',
+    rewards: ['MODUL: ORBIT-DROHNE', 'HANDELSPOSTEN STUFE 3', 'TIEFRAUM: ENDLOSMODUS'],
+  },
+];
+const ENDLESS = 6; // "Sektor" 6 = Tiefraum
+const THEMES = ['kepler', 'orun', 'thule', 'ignis', 'leere'];
+
+function progress() {
+  return Save.data.progress || 0;
+}
+
+// ---------------------------------------------------------------- Basis
+// req: nötiger Sektor pro Stufe, costs: Baukosten pro Stufe
+const BUILDINGS = [
+  {
+    id: 'hangar',
+    name: 'HANGAR',
+    req: [1, 2, 3],
+    costs: [150, 700, 2000],
+    desc: 'SCHIFF VERBESSERN UND MIT MODULEN AUSRÜSTEN.',
+    effects: ['UPGRADES BIS STUFE 2', 'UPGRADES BIS STUFE 5', 'ALLE UPGRADE-STUFEN, +1 MODULPLATZ'],
+  },
+  {
+    id: 'mine',
+    name: 'ERZMINE',
+    req: [1, 1, 2],
+    costs: [100, 450, 1300],
+    desc: 'FÖRDERT CREDITS, AUCH WENN DU NICHT SPIELST.',
+    effects: ['40 ¤ PRO STUNDE, LAGER 160 ¤', '90 ¤ PRO STUNDE, LAGER 450 ¤', '180 ¤ PRO STUNDE, LAGER 1200 ¤'],
+  },
+  {
+    id: 'lab',
+    name: 'LABOR',
+    req: [2, 3, 4],
+    costs: [300, 1000, 2500],
+    desc: 'BAUT UND VERBESSERT MODULE FÜR DEINE SCHIFFE.',
+    effects: ['MODULE BIS MK I', 'MODULE BIS MK II', 'MODULE BIS MK III'],
+  },
+  {
+    id: 'trader',
+    name: 'HANDELSPOSTEN',
+    req: [3, 4, 5],
+    costs: [0, 1500, 4000],
+    desc: 'HÄNDLER VEX BESORGT DIR NEUE SCHIFFE.',
+    effects: ['SCHIFFE: ZWILLING, FÄCHER', 'DAZU: LANZE, HORNISSE', 'DAZU: PHÖNIX'],
+  },
+  {
+    id: 'shieldtower',
+    name: 'SCHILDTURM',
+    req: [4, 4, 5],
+    costs: [500, 1500, 3500],
+    desc: 'JEDER EINSATZ BEGINNT MIT SCHILDLADUNGEN.',
+    effects: ['1 SCHILDLADUNG ZU BEGINN', '2 SCHILDLADUNGEN ZU BEGINN', '3 SCHILDLADUNGEN ZU BEGINN'],
+  },
+];
+const BUILDING_BY_ID = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
+const MINE_RATE = [0, 40, 90, 180]; // ¤ pro Stunde
+const MINE_CAP = [0, 160, 450, 1200];
+
+function buildingLevel(id) {
+  return (Save.data.buildings && Save.data.buildings[id]) || 0;
+}
+
+// Was die Mine seit dem letzten Einsammeln gefördert hat
+function mineStock() {
+  const lvl = buildingLevel('mine');
+  if (!lvl) return 0;
+  const hours = Math.max(0, (Date.now() - (Save.data.mineT || Date.now())) / 3600000);
+  return Math.min(MINE_CAP[lvl], Math.floor(hours * MINE_RATE[lvl]));
+}
+
+// ---------------------------------------------------------------- Module
+const MODULES = [
+  {
+    id: 'autocannon',
+    name: 'AUTO-KANONE',
+    sector: 1,
+    costs: [250, 900, 2200],
+    desc: 'FEUERT LANGSAM UND AUTOMATISCH GEZIELT AUF DEN NÄCHSTEN GEGNER.',
+    mk: ['SCHUSS ALLE 1,6 S', 'SCHUSS ALLE 1,2 S', 'ALLE 0,9 S, DOPPELTER SCHADEN'],
+  },
+  {
+    id: 'flak',
+    name: 'FLAK',
+    sector: 2,
+    costs: [350, 1100, 2600],
+    desc: 'SCHIESST FEINDLICHE GESCHOSSE IN DER NÄHE DEINES SCHIFFS AB.',
+    mk: ['ALLE 2,2 S, KLEINE REICHWEITE', 'ALLE 1,6 S, MITTLERE REICHWEITE', 'ALLE 1,1 S, GROSSE REICHWEITE'],
+  },
+  {
+    id: 'collector',
+    name: 'SAMMELDROHNE',
+    sector: 2,
+    costs: [300, 900, 2000],
+    desc: 'EINE KLEINE DROHNE SAMMELT MÜNZEN UND POWERUPS FÜR DICH EIN.',
+    mk: ['LANGSAM, KLEINER RADIUS', 'SCHNELLER, GRÖSSERER RADIUS', 'SEHR SCHNELL, GANZER BILDSCHIRM'],
+  },
+  {
+    id: 'repair',
+    name: 'REPARATURDROHNE',
+    sector: 3,
+    costs: [600, 1500, 3200],
+    desc: 'RETTET DICH EINMAL PRO EINSATZ, WENN DEIN SCHIFF ZERSTÖRT WIRD.',
+    mk: ['WEITER MIT 1 LEBEN', 'WEITER MIT 2 LEBEN', 'WEITER MIT 2 LEBEN UND SCHILD'],
+  },
+  {
+    id: 'shieldgen',
+    name: 'SCHILDGENERATOR',
+    sector: 4,
+    costs: [700, 1700, 3500],
+    desc: 'LÄDT REGELMÄSSIG EINE SCHILDLADUNG AUF.',
+    mk: ['ALLE 30 S (BIS 1 LADUNG)', 'ALLE 24 S (BIS 1 LADUNG)', 'ALLE 18 S (BIS 2 LADUNGEN)'],
+  },
+  {
+    id: 'rockets',
+    name: 'RAKETENWERFER',
+    sector: 4,
+    costs: [800, 1800, 3800],
+    desc: 'FEUERT REGELMÄSSIG EINE ZIELSUCHENDE RAKETE MIT HOHEM SCHADEN.',
+    mk: ['RAKETE ALLE 4,5 S', 'RAKETE ALLE 3,5 S', 'RAKETE ALLE 2,6 S'],
+  },
+  {
+    id: 'orbiter',
+    name: 'ORBIT-DROHNE',
+    sector: 5,
+    costs: [1200, 2500, 5000],
+    desc: 'KREIST UM DEIN SCHIFF, BLOCKT GESCHOSSE UND RAMMT GEGNER.',
+    mk: ['EINE DROHNE', 'EINE SCHNELLERE DROHNE', 'ZWEI DROHNEN'],
+  },
+];
+const MODULE_BY_ID = Object.fromEntries(MODULES.map((m) => [m.id, m]));
+
+function moduleLevel(id) {
+  return (Save.data.modules && Save.data.modules[id]) || 0;
+}
+
+// Modulplätze eines Schiffs (+1 mit Hangar Stufe 3)
+function shipSlots(ship) {
+  return ship.slots + (buildingLevel('hangar') >= 3 ? 1 : 0);
+}
+
+// Ausgerüstete Module eines Schiffs, gekürzt auf die vorhandenen Plätze
+function shipLoadout(ship) {
+  const list = (Save.data.loadout && Save.data.loadout[ship.id]) || [];
+  const out = [];
+  for (let i = 0; i < shipSlots(ship); i++) out.push(list[i] && moduleLevel(list[i]) > 0 ? list[i] : null);
+  return out;
+}
 
 // Berechnet die effektiven Werte des gewählten Schiffs inklusive aller Upgrades.
 function computeStats() {
@@ -311,7 +546,10 @@ function computeStats() {
     pierce: ship.pierce,
     bspeed: ship.bspeed,
     crit: 0.05 * u('crit'),
-    startShield: u('shield'),
+    startShield: buildingLevel('shieldtower'),
+    modules: shipLoadout(ship)
+      .filter(Boolean)
+      .map((id) => ({ id, lvl: moduleLevel(id) })),
     powerMult: 1 + 0.15 * u('amp'),
     dropChance: 0.035 + 0.012 * u('luck'),
     magnet: 16 + 16 * u('magnet'),
@@ -610,6 +848,31 @@ const Sprites = (() => {
       ['a.....', 'aa....', '.aaa..', '.aaaaa', '..aawk', '...aaa', '....aa', '.....a'],
       ['......', 'a.....', 'aaa...', '.aaaaa', '..aawk', '...aaa', '....aa', '.....a'],
     ],
+    // Spezialeinheiten
+    splitter: [
+      ['...aaa', '..abbb', '.abbww', 'abbbww', 'abbbbk', 'abbbww', '.abbww', '..aaaa'],
+      ['..aaaa', '.abbbb', '.abbww', 'abbbww', 'abbbbk', 'abbbww', '.abbww', '...aaa'],
+    ],
+    splitling: [
+      ['..aa', '.abb', 'abbw', 'abbb', '.abb', '..a.'],
+      ['...a', '.abb', 'abbw', 'abbb', '.abb', '.a..'],
+    ],
+    cloaker: [
+      ['.....a', '....aa', '...aab', '..aabb', '.aabcc', 'aaabbb', 'a..abb', '....a.'],
+      ['.....a', '....aa', '...aab', '..aabb', '.aabww', 'aaabbb', 'a..abb', '....a.'],
+    ],
+    shieldbearer: [
+      ['...aaa', '..abbb', '.abbcc', 'abbcww', 'abbcww', '.abbcc', '..abbb', '.a.a..'],
+      ['...aaa', '..abbb', '.abbww', 'abbwcc', 'abbwcc', '.abbww', '..abbb', '..a.a.'],
+    ],
+    bomber: [
+      ['.....a', '....ab', 'a..abb', 'aaabbb', 'aaabbk', '.aa.kr', '.....r'],
+      ['.....a', '....ab', 'a..abb', 'aaabbb', 'aaabbk', '.aa.ky', '......'],
+    ],
+    phaser: [
+      ['...cc.', '..c..a', '.c.aab', 'c.abwk', 'c.abwk', '.c.aab', '..c..a', '...cc.'],
+      ['....c.', '.c...a', 'c..aab', '..abwk', 'c.abwk', '...aab', '.c...a', '....c.'],
+    ],
   };
 
   const ENEMY_PAL = {
@@ -618,6 +881,12 @@ const Sprites = (() => {
     gunner: { a: '#ff5ce1', w: '#e8e8ff', c: '#5ee7ff', b: '#ffff66', k: '#b04aa0' },
     elite: { a: '#5ee7ff', b: '#2a7fd6', w: '#ffffff' },
     diver: { a: '#ff4d5e', w: '#ffd23f', k: '#2a0a10' },
+    splitter: { a: '#3cffb0', b: '#1a9a6a', w: '#d0fff0', k: '#ffffff' },
+    splitling: { a: '#3cffb0', b: '#1a9a6a', w: '#d0fff0' },
+    cloaker: { a: '#9a6aff', b: '#4a2a8a', c: '#5ee7ff', w: '#ffffff' },
+    shieldbearer: { a: '#5ee7ff', b: '#2a6a9a', c: '#b8f5ff', w: '#ffffff' },
+    bomber: { a: '#ff9a3c', b: '#a84a1a', k: '#3a1a0a', r: '#ff4d5e', y: '#ffd23f' },
+    phaser: { a: '#b78cff', b: '#5a3a9a', c: '#ff5ce1', w: '#ffffff', k: '#1a0a2a' },
   };
 
   // ---------- Kurier (Bonus-Schiff, 17 Pixel breit) ----------
@@ -627,55 +896,49 @@ const Sprites = (() => {
   ];
 
   // ---------- Bosse (31 Pixel breit) ----------
-  const BOSS_ROWS = [
-    // 0: Wächter – ein riesiges Auge
-    [
-      [
-        '..........aaaaaa', '.......aaaabbbbb', '.....aaabbbbbbbb', '....aabbbbbbbbbb',
-        '...aabbbbbwwwwww', '..aabbbbbwwwwwww', '.aabbbbbwwwwkkkk', 'aaabbbbbwwwkkkrr',
-        'aaabbbbbwwwkkkrr', '.aabbbbbwwwwkkkk', '..aabbbbbwwwwwww', '...aabbbbbwwwwww',
-        '....aabbbbbbbbbb', '.....aaaaaaaaaaa', '......a..a..a..a', '.....a..a..a..a.',
-      ],
-      [
-        '..........aaaaaa', '.......aaaabbbbb', '.....aaabbbbbbbb', '....aabbbbbbbbbb',
-        '...aabbbbbwwwwww', '..aabbbbbwwwwwww', '.aabbbbbwwwwkkkk', 'aaabbbbbwwwkkkyy',
-        'aaabbbbbwwwkkkyy', '.aabbbbbwwwwkkkk', '..aabbbbbwwwwwww', '...aabbbbbwwwwww',
-        '....aabbbbbbbbbb', '.....aaaaaaaaaaa', '.....a..a..a..a.', '......a..a..a..a',
-      ],
-    ],
-    // 1: Krake – Tentakel-Maschine
-    [
-      [
-        '...........aaaaa', '.........aaaaaaa', '........aabbbbbb', '.......aabbbbbbb',
-        '.......abbwwbbbb', '.......abwwkkbbb', '.......abbwwbbbb', '.......aabbbbbbb',
-        '......aaaabbbbbb', '....aaaaaaaaaaaa', '...aa.aa.aa.aa.a', '..aa..aa..a..aa.',
-        '..a..aa..aa..a..', '.aa..a...a...a..', '.a...aa..aa..aa.', 'aa....a...a...a.',
-      ],
-      [
-        '...........aaaaa', '.........aaaaaaa', '........aabbbbbb', '.......aabbbbbbb',
-        '.......abbwwbbbb', '.......abwwkkbbb', '.......abbwwbbbb', '.......aabbbbbbb',
-        '......aaaabbbbbb', '....aaaaaaaaaaaa', '....aa.aa.aa.aa.', '...aa..aa..a..a.',
-        '...a..aa..aa..a.', '..aa...a...a..a.', '..a...aa..aa..a.', '.aa....a...a..a.',
-      ],
-    ],
-    // 2: Festung – schweres Schlachtschiff
-    [
-      [
-        '..b.........b...', '..b.........b..a', '.bbb.......bbbaa', 'aaaaaaaaaaaaaaaa',
-        'abbbbbbbbbbbbbbb', 'abwwbwwbwwbbbbbb', 'abbbbbbbbbbbkkkk', 'aaaaaabbbbbbkrrr',
-        '...aaaabbbbbkkkk', '.....aaaabbbbbbb', '.......aaaaaaaaa', '........e..e..e.',
-        '........y..y..y.',
-      ],
-      [
-        '..b.........b...', '..b.........b..a', '.bbb.......bbbaa', 'aaaaaaaaaaaaaaaa',
-        'abbbbbbbbbbbbbbb', 'abbwbbwbbwbbbbbb', 'abbbbbbbbbbbkkkk', 'aaaaaabbbbbbkyyy',
-        '...aaaabbbbbkkkk', '.....aaaabbbbbbb', '.......aaaaaaaaa', '........y..y..y.',
-        '........e..e..e.',
-      ],
-    ],
+  const WAECHTER = [
+    '..........aaaaaa', '.......aaaabbbbb', '.....aaabbbbbbbb', '....aabbbbbbbbbb',
+    '...aabbbbbwwwwww', '..aabbbbbwwwwwww', '.aabbbbbwwwwkkkk', 'aaabbbbbwwwkkkrr',
+    'aaabbbbbwwwkkkrr', '.aabbbbbwwwwkkkk', '..aabbbbbwwwwwww', '...aabbbbbwwwwww',
+    '....aabbbbbbbbbb', '.....aaaaaaaaaaa', '......a..a..a..a', '.....a..a..a..a.',
   ];
+  const KRAKE = [
+    '...........aaaaa', '.........aaaaaaa', '........aabbbbbb', '.......aabbbbbbb',
+    '.......abbwwbbbb', '.......abwwkkbbb', '.......abbwwbbbb', '.......aabbbbbbb',
+    '......aaaabbbbbb', '....aaaaaaaaaaaa', '...aa.aa.aa.aa.a', '..aa..aa..a..aa.',
+    '..a..aa..aa..a..', '.aa..a...a...a..', '.a...aa..aa..aa.', 'aa....a...a...a.',
+  ];
+  const KERKER = [
+    '........aaaaaaaa', '......aabbbbbbbb', '....aabbbbbbbbbb', '..aabbbkkkkkkkkk',
+    '.abbbbbk..k.....', 'abbbbbbk..k...yy', 'abbwwbbk..k..ttt', 'abbwwbbk..k...t.',
+    'abbbbbbk..k.....', '.abbbbbkkkkkkkkk', '..aabbbbbbbbbbbb', '...aaaabbbbbbbbb',
+    '.....aaaaaaaaaaa', '......e...e...e.',
+  ];
+  const FESTUNG = [
+    '..b.........b...', '..b.........b..a', '.bbb.......bbbaa', 'aaaaaaaaaaaaaaaa',
+    'abbbbbbbbbbbbbbb', 'abwwbwwbwwbbbbbb', 'abbbbbbbbbbbkkkk', 'aaaaaabbbbbbkrrr',
+    '...aaaabbbbbkkkk', '.....aaaabbbbbbb', '.......aaaaaaaaa', '........e..e..e.',
+    '........y..y..y.',
+  ];
+  const SCHLUND = [
+    '..........aaaaaa', '.......aaabbbbbb', '.....aabbbkkkkkk', '....abbkkkkkkkkk',
+    '...abkkkrrkkkkkk', '..abkkkrwrkkkkkk', '..abkkkkrkkkkkkk', '.abkkkkkkkkkkkkk',
+    '.abkkwkwkwkwkwkw', 'abkkkk..........', 'abkkkk..........', '.abkkwkwkwkwkwkw',
+    '.abbkkkkkkkkkkkk', '..abbbkkkkkkkkkk', '...aabbbbbbkkkkk', '.....aaaabbbbbbb',
+    '........aaaaaaaa',
+  ];
+  const swap = (rows, map) => rows.map((r) => r.replace(/./g, (c) => map[c] || c));
+  const BOSS_ROWS = [
+    [WAECHTER, swap(WAECHTER, { r: 'y' })],
+    [KRAKE, swap(KRAKE, { k: 'r' })],
+    [KERKER, swap(KERKER, { w: 'r', e: 'g' })],
+    [FESTUNG, swap(FESTUNG, { w: 'b', e: 'y', y: 'e' })],
+    [SCHLUND, swap(SCHLUND, { r: 'p' })],
+  ];
+  // Die Mund-Öffnung des Schlunds wechselt zwischen offen und geschlossen
+  BOSS_ROWS[4][1][9] = 'abkkkkkkkkkkkkkk';
 
-  // Farbschemata der Bosse: wechseln mit jedem Durchgang durch die drei Bosse.
+  // Farbschemata der Bosse: Variante 0 in der Kampagne, 1 und 2 im Tiefraum.
   const BOSS_PALS = [
     [
       { a: '#7a3cff', b: '#b78cff', w: '#ffffff', k: '#1a0a33', r: '#ff4d5e', y: '#ffd23f' },
@@ -683,16 +946,78 @@ const Sprites = (() => {
       { a: '#3cff9a', b: '#9affc8', w: '#ffffff', k: '#0a2a1a', r: '#ff4d5e', y: '#ffd23f' },
     ],
     [
-      { a: '#ff5ce1', b: '#ffa6f0', w: '#ffffff', k: '#ff1a1a' },
-      { a: '#5ee7ff', b: '#b8f5ff', w: '#ffffff', k: '#ff1a1a' },
-      { a: '#ffd23f', b: '#fff0a6', w: '#ffffff', k: '#ff1a1a' },
+      { a: '#ff5ce1', b: '#ffa6f0', w: '#ffffff', k: '#ff1a1a', r: '#ffd23f' },
+      { a: '#5ee7ff', b: '#b8f5ff', w: '#ffffff', k: '#ff1a1a', r: '#ffd23f' },
+      { a: '#ffd23f', b: '#fff0a6', w: '#ffffff', k: '#ff1a1a', r: '#5ee7ff' },
+    ],
+    [
+      { a: '#4a7a9a', b: '#a0c8e0', k: '#20364e', w: '#5ee7ff', r: '#ff4d5e', y: '#ffd8a8', t: '#ffd23f', e: '#5ee7ff', g: '#ffffff' },
+      { a: '#7a4a9a', b: '#c8a0e0', k: '#36204e', w: '#ff5ce1', r: '#ffd23f', y: '#ffd8a8', t: '#ffd23f', e: '#ff5ce1', g: '#ffffff' },
+      { a: '#9a7a4a', b: '#e0c8a0', k: '#4e3620', w: '#4cff7a', r: '#ff4d5e', y: '#ffd8a8', t: '#ffd23f', e: '#4cff7a', g: '#ffffff' },
     ],
     [
       { a: '#8a94b8', b: '#c8d0ee', w: '#5ee7ff', k: '#30364e', r: '#ff4d5e', e: '#ff9a3c', y: '#ffd23f' },
       { a: '#b8885a', b: '#eec8a0', w: '#ff4d5e', k: '#4e3020', r: '#5ee7ff', e: '#ff9a3c', y: '#ffd23f' },
       { a: '#5a8ab8', b: '#a0c8ee', w: '#ffd23f', k: '#203a4e', r: '#ff5ce1', e: '#ff9a3c', y: '#ffffff' },
     ],
+    [
+      { a: '#b78cff', b: '#5a3a9a', k: '#0e0618', w: '#e8e8ff', r: '#ff4d5e', p: '#ff5ce1' },
+      { a: '#ff4d5e', b: '#9a2a3a', k: '#180608', w: '#ffd23f', r: '#5ee7ff', p: '#ffffff' },
+      { a: '#4cff7a', b: '#2a8a4a', k: '#06180c', w: '#e8e8ff', r: '#ff5ce1', p: '#ffd23f' },
+    ],
   ];
+
+  // ---------- Basis-Gebäude (werden doppelt groß gezeichnet) ----------
+  const BUILDING_ROWS = {
+    hangar: [
+      '........aaaa', '.....aaabbbb', '...aabbbbbbb', '..abbbbbbbbb', '.abbbbbbbbbb', '.abbbkkkkkkk',
+      'abbbbkdkdkdk', 'abbbbkkkkkkk', 'abbbbkdkdkdk', 'abbbbkkkkkkk', 'abbbbkdkdkdk', 'aaaaaaaaaaaa',
+    ],
+    mine: [
+      '.......y', '.......a', '......aa', '......a.', '.....a.a', '.....aa.', '....a..a', '....aaa.',
+      '...a...a', '...aaaa.', '..a....a', '..bbbbbb', '.bbkkbbb', '.bbkkbcb', 'bbbbbbbb',
+    ],
+    lab: [
+      '.........y', '.........a', '.........a', '......cccc', '....cccwcc', '...ccwcccc', '..cccccccc',
+      '.ccccccccc', '.aaaaaaaaa', 'abbbkbbbbk', 'abbbbbbbbb', 'aaaaaaaaaa',
+    ],
+    trader: [
+      '.........y', '.........a', '........rw', '.......rwr', '......rwrw', '.....rwrwr', '....rwrwrw',
+      '...rwrwrwr', '..rwrwrwrw', '.aaaaaaaaa', '.ab..b....', '.ab.cb.d..', '.abccbdd..', 'aaaaaaaaaa',
+    ],
+    shieldtower: [
+      '....ccc', '...cwww', '...cwcc', '....ccc', '.....aa', '.....ab', '.....ab', '....aab', '....abb',
+      '...aabb', '...abbb', '..aabbb', '.aaabbb', 'aaaaaaa',
+    ],
+  };
+  const BUILDING_PALS = {
+    hangar: { a: '#8a94b8', b: '#c8d0ee', k: '#30364e', d: '#ffd23f' },
+    mine: { a: '#c8a070', b: '#8a6a4a', k: '#2a1a0a', c: '#ffd23f', y: '#ff4d5e' },
+    lab: { a: '#8a94b8', b: '#c8d0ee', k: '#5ee7ff', c: '#3a8aa8', w: '#e0ffff', y: '#4cff7a' },
+    trader: { a: '#8a6a4a', b: '#c8a070', r: '#ff4d5e', w: '#ffe8b8', c: '#ffd23f', d: '#4cff7a', y: '#ffd23f' },
+    shieldtower: { a: '#8a94b8', b: '#5a6488', c: '#5ee7ff', w: '#e0ffff' },
+  };
+
+  // ---------- Händler Vex (Porträt) und sein Schiff ----------
+  const TRADER_ROWS = [
+    '....aaaa', '...abbbb', '..abbbbb', '.abwwbbb', '.abwkbbb', 'eabbbbbb', 'eabbbbbb', '.abbbccc',
+    '..abbbbb', '...aaaaa', '..dddddd', '.ddydddd', 'dddddddd',
+  ];
+  const TRADER_PAL = { a: '#2a6a3a', b: '#8acc5a', w: '#ffffff', k: '#1a0a2a', e: '#5a9a3a', c: '#3a1a1a', d: '#7a3cff', y: '#ffd23f' };
+  const POD_ROWS = ['...aa', '..abb', '.abbw', 'abbbb', 'a.e..'];
+  const POD_PAL = { a: '#a8783a', b: '#ffd23f', w: '#5ee7ff', e: '#ff9a3c' };
+
+  // ---------- Modul-Drohnen ----------
+  const DRONE_ROWS = {
+    collector: ['..a', '.ab', 'aby', '.a.'],
+    repair: ['..a', '.ab', 'abr', '.a.'],
+    orbiter: ['.a', 'ab'],
+  };
+  const DRONE_PALS = {
+    collector: { a: '#ffd23f', b: '#a8783a', y: '#ffffff' },
+    repair: { a: '#4cff7a', b: '#1a7a3a', r: '#ffffff' },
+    orbiter: { a: '#5ee7ff', b: '#ffffff' },
+  };
 
   const COIN_ROWS = [
     ['.yy', 'yyw', 'yyw', 'yyw', '.yy'],
@@ -736,7 +1061,272 @@ const Sprites = (() => {
     return cache[key][frame % 2];
   }
 
-  return { ship, enemy, courier, boss, coin, ENEMY_PAL };
+  function building(id) {
+    const key = 'bld:' + id;
+    if (!cache[key]) cache[key] = build(BUILDING_ROWS[id], BUILDING_PALS[id]);
+    return cache[key];
+  }
+
+  function trader() {
+    if (!cache.trader) cache.trader = build(TRADER_ROWS, TRADER_PAL);
+    return cache.trader;
+  }
+
+  function pod() {
+    if (!cache.pod) cache.pod = build(POD_ROWS, POD_PAL);
+    return cache.pod;
+  }
+
+  function drone(id) {
+    const key = 'drone:' + id;
+    if (!cache[key]) cache[key] = build(DRONE_ROWS[id], DRONE_PALS[id]);
+    return cache[key];
+  }
+
+  return { ship, enemy, courier, boss, coin, building, trader, pod, drone, ENEMY_PAL };
+})();
+</script>
+<script>
+// ---- js/backdrop.js ----
+'use strict';
+// Hintergründe: Sternenhimmel plus ein eigener Look für jeden Sektor.
+// Die großen Motive werden einmal pro Thema vorgerendert (gedithert, im Pixel-Stil).
+const Backdrop = (() => {
+  const BAYER = [
+    [0, 8, 2, 10],
+    [12, 4, 14, 6],
+    [3, 11, 1, 9],
+    [15, 7, 13, 5],
+  ];
+  const THEMES = {
+    menu: { bg: '#07071a', stars: ['#26264a', '#55558f', '#c8c8ff'], count: 110 },
+    kepler: { bg: '#06081c', stars: ['#22284a', '#50609a', '#c8d8ff'], count: 110 },
+    orun: { bg: '#0e0517', stars: ['#3a1a4a', '#8a4aa8', '#ffc8f0'], count: 90 },
+    thule: { bg: '#030f18', stars: ['#1a3a4a', '#4a8aa8', '#e0ffff'], count: 100 },
+    ignis: { bg: '#140503', stars: ['#4a1a10', '#a8502a', '#ffd0a0'], count: 80 },
+    leere: { bg: '#030206', stars: ['#1a1026', '#4a2a6a', '#b8a0ff'], count: 60 },
+  };
+
+  let id = 'menu';
+  let theme = THEMES.menu;
+  let decor = null; // vorgerendertes Bild
+  let scroll = 0;
+  let time = 0;
+  let stars = [];
+  let drift = []; // Eisbrocken bzw. Funken
+  const cache = {};
+
+  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const dith = (x, y, v) => v * 16 > BAYER[y & 3][x & 3] + 0.5;
+
+  function canvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  // Setzt ein Pixel in ImageData
+  function put(img, x, y, rgb) {
+    if (x < 0 || y < 0 || x >= img.width || y >= img.height) return;
+    const i = (y * img.width + x) * 4;
+    img.data[i] = rgb[0];
+    img.data[i + 1] = rgb[1];
+    img.data[i + 2] = rgb[2];
+    img.data[i + 3] = 255;
+  }
+
+  // Beleuchtete Kugel, Farbstufen von dunkel nach hell, gedithert
+  function sphere(img, cx, cy, r, cols, light = [-0.55, -0.45, 0.7]) {
+    const rgb = cols.map(hex);
+    const n = rgb.length - 1;
+    for (let y = -r; y <= r; y++) {
+      for (let x = -r; x <= r; x++) {
+        const d = (x * x + y * y) / (r * r);
+        if (d > 1) continue;
+        const nz = Math.sqrt(1 - d);
+        const v = Math.max(0, (x / r) * light[0] + (y / r) * light[1] + nz * light[2]);
+        const lv = Math.min(n, v * n * 1.1);
+        const base = Math.floor(lv);
+        const col = rgb[Math.min(n, base + (dith(cx + x, cy + y, lv - base) ? 1 : 0))];
+        put(img, cx + x, cy + y, col);
+      }
+    }
+  }
+
+  // Ring (Ellipse) um einen Planeten; front = nur die vordere Hälfte
+  function ring(img, cx, cy, rx, ry, col, front, skipR) {
+    const rgb = hex(col);
+    for (let a = 0; a < Math.PI * 2; a += 0.004) {
+      const sy = Math.sin(a);
+      if (front !== sy > 0) continue;
+      for (let k = 0; k < 3; k++) {
+        const x = Math.round(cx + Math.cos(a) * (rx + k * 3));
+        const y = Math.round(cy + sy * (ry + k));
+        if (!front && skipR && (x - cx) ** 2 + (y - cy) ** 2 < skipR * skipR) continue;
+        if ((x + y + k) % 3 !== 0 || k === 1) put(img, x, y, rgb);
+      }
+    }
+  }
+
+  function render(themeId) {
+    const c = canvas(W, H);
+    const x = c.getContext('2d');
+    const img = x.createImageData(W, H);
+    if (themeId === 'kepler') {
+      ring(img, W - 50, H - 40, 110, 22, '#1e3a5a', false, 72);
+      sphere(img, W - 50, H - 40, 72, ['#071226', '#0c243e', '#123c52', '#1a5a5e', '#2a706c']);
+      ring(img, W - 50, H - 40, 110, 22, '#2a5a7a', true);
+      sphere(img, 46, 52, 9, ['#1a1a2e', '#3a3a52', '#6a6a80']);
+    } else if (themeId === 'orun') {
+      // kachelbarer Nebel aus Sinuswellen
+      const cols = ['#150620', '#200a2e', '#2e0e3e', '#3e1250'].map(hex);
+      const k = (Math.PI * 2) / H;
+      for (let py = 0; py < H; py++) {
+        for (let px = 0; px < W; px++) {
+          let v =
+            Math.sin(px * 0.021 + Math.sin(py * k * 2) * 1.7) * 0.5 +
+            Math.sin(py * k * 3 + px * 0.013) * 0.45 +
+            Math.sin((px + py) * 0.035 + Math.cos(py * k) * 2) * 0.25 +
+            Math.sin(px * 0.06 - py * k * 5) * 0.12;
+          v = (v + 0.55) / 1.6; // ungefähr 0..1
+          if (v < 0.35) continue;
+          const lv = Math.min(3.99, (v - 0.35) * 7);
+          const base = Math.floor(lv);
+          const i = Math.min(3, base + (dith(px, py, lv - base) ? 1 : 0));
+          put(img, px, py, cols[i]);
+        }
+      }
+    } else if (themeId === 'thule') {
+      ring(img, 70, 64, 44, 9, '#2a4a5a', false, 26);
+      sphere(img, 70, 64, 26, ['#0e2230', '#2a4a5a', '#5a8a9a', '#a8d0dc']);
+      ring(img, 70, 64, 44, 9, '#6a9aaa', true);
+    } else if (themeId === 'ignis') {
+      sphere(img, W / 2, -150, 190, ['#2a0804', '#4a0e04', '#7a1a06', '#a82c08', '#d0480c'], [0, 0.4, 0.9]);
+      // Korona (gedithert ausblendend)
+      const glow = hex('#3a0c06');
+      for (let py = 0; py < 90; py++) {
+        for (let px = 0; px < W; px++) {
+          const d = Math.hypot(px - W / 2, py + 150);
+          if (d < 190 || d > 230) continue;
+          if (dith(px, py, 1 - (d - 190) / 40)) put(img, px, py, glow);
+        }
+      }
+    } else if (themeId === 'leere') {
+      // Gravitationslinse: dunkler Kern mit leuchtendem Rand
+      const cx = 292;
+      const cy = 86;
+      const rim = hex('#6a3aa8');
+      const halo = hex('#1e0e30');
+      for (let py = cy - 40; py <= cy + 40; py++) {
+        for (let px = cx - 40; px <= cx + 40; px++) {
+          const d = Math.hypot(px - cx, py - cy);
+          if (d < 16) put(img, px, py, [0, 0, 0]);
+          else if (d < 18) put(img, px, py, rim);
+          else if (d < 38 && dith(px, py, 1 - (d - 18) / 20)) put(img, px, py, halo);
+        }
+      }
+    }
+    x.putImageData(img, 0, 0);
+    return c;
+  }
+
+  function makeStars(count) {
+    return Array.from({ length: count }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      z: Math.floor(Math.random() * 3),
+    }));
+  }
+
+  function set(themeId) {
+    if (!THEMES[themeId]) themeId = 'menu';
+    if (themeId === id && stars.length) return;
+    id = themeId;
+    theme = THEMES[themeId];
+    if (!(themeId in cache)) cache[themeId] = themeId === 'menu' ? null : render(themeId);
+    decor = cache[themeId];
+    stars = makeStars(theme.count);
+    drift = [];
+    if (themeId === 'thule') {
+      for (let i = 0; i < 12; i++) drift.push(newIce(Math.random() * H));
+    } else if (themeId === 'ignis') {
+      for (let i = 0; i < 26; i++) drift.push(newEmber(Math.random() * H));
+    }
+  }
+
+  function newIce(y) {
+    const s = 2 + Math.floor(Math.random() * 4);
+    return { x: Math.random() * W, y, s, v: 4 + Math.random() * 6, c: Math.random() < 0.5 ? '#1e3a48' : '#2e5262' };
+  }
+  function newEmber(y) {
+    return { x: Math.random() * W, y, v: 6 + Math.random() * 10, w: Math.random() * 6, c: Math.random() < 0.6 ? '#5a1a08' : '#8a3a10' };
+  }
+
+  function update(dt, speed) {
+    time += dt;
+    scroll = (scroll + dt * speed * 0.25) % H;
+    for (const s of stars) {
+      s.y += (s.z + 1) * (s.z + 1) * speed * dt;
+      if (s.y >= H) {
+        s.y -= H;
+        s.x = Math.random() * W;
+      }
+    }
+    for (const d of drift) {
+      if (id === 'thule') {
+        d.y += d.v * dt * (speed / 6);
+        if (d.y > H + 8) Object.assign(d, newIce(-8));
+      } else {
+        d.y -= d.v * dt;
+        d.x += Math.sin(time * 2 + d.w) * 4 * dt;
+        if (d.y < -4) Object.assign(d, newEmber(H + 4));
+      }
+    }
+  }
+
+  function draw(ctx) {
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, W, H);
+    if (decor) {
+      if (id === 'orun') {
+        const y = Math.floor(scroll);
+        ctx.drawImage(decor, 0, y - H);
+        ctx.drawImage(decor, 0, y);
+      } else {
+        ctx.drawImage(decor, 0, 0);
+      }
+    }
+    if (id === 'leere') {
+      // Akkretionsscheibe um das schwarze Loch
+      for (let i = 0; i < 70; i++) {
+        const a = time * (0.6 + (i % 5) * 0.08) + i * 0.9;
+        const r = 22 + (i % 7) * 4;
+        const x = 292 + Math.cos(a) * r * 1.9;
+        const y = 86 + Math.sin(a) * r * 0.35;
+        if (Math.sin(a) < 0 && Math.hypot(x - 292, y - 86) < 17) continue;
+        ctx.fillStyle = i % 3 === 0 ? '#ff5ce1' : i % 3 === 1 ? '#7a3cff' : '#3a1a6a';
+        ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+      }
+    }
+    for (const d of drift) {
+      ctx.fillStyle = d.c;
+      if (id === 'thule') {
+        ctx.fillRect(Math.round(d.x), Math.round(d.y), d.s, d.s - 1);
+        ctx.fillRect(Math.round(d.x) + 1, Math.round(d.y) - 1, d.s - 1, d.s + 1);
+      } else {
+        ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, 1);
+      }
+    }
+    for (const s of stars) {
+      ctx.fillStyle = theme.stars[s.z];
+      ctx.fillRect(Math.floor(s.x), Math.floor(s.y), 1, s.z === 2 ? 2 : 1);
+    }
+  }
+
+  return { set, update, draw, get id() {
+    return id;
+  } };
 })();
 </script>
 <script>
@@ -846,6 +1436,11 @@ const Audio8 = (() => {
     laser: () => noise({ d: 0.6, f: 6000, f2: 800, v: 0.25, filter: 'bandpass' }),
     gameover: () => [523, 440, 349, 262].forEach((f, i) => tone({ type: 'triangle', f, d: 0.25, v: 0.18, delay: i * 0.2 })),
     victory: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone({ type: 'square', f, d: 0.14, v: 0.08, delay: i * 0.1 })),
+    warp: () => tone({ type: 'triangle', f: 1600, f2: 200, d: 0.16, v: 0.1 }),
+    flak: () => tone({ type: 'square', f: 1800, f2: 1200, d: 0.03, v: 0.05 }),
+    rocket: () => noise({ d: 0.18, f: 1200, f2: 400, v: 0.12, filter: 'lowpass' }),
+    repair: () => [392, 523, 659, 784, 1047].forEach((f, i) => tone({ type: 'triangle', f, d: 0.12, v: 0.16, delay: i * 0.08 })),
+    build: () => [262, 330, 392, 523].forEach((f, i) => tone({ type: 'square', f, d: 0.08, v: 0.1, delay: i * 0.06 })),
   };
 
   const lastPlayed = {};
@@ -931,16 +1526,24 @@ const Save = (() => {
   const CODE_PREFIX = 'STW1-';
 
   const defaults = () => ({
-    v: 1,
+    v: 2,
     credits: 0,
     upgrades: {},
     ships: ['spatz'],
     ship: 'spatz',
-    best: { wave: 0, score: 0 },
+    best: { wave: 0, score: 0 }, // wave = beste Welle im Tiefraum
     stats: { runs: 0, kills: 0, bosses: 0, earned: 0 },
     opts: { sound: true, music: true, shake: true, autofire: false },
+    progress: 0, // Anzahl gesicherter Sektoren (0–5)
+    buildings: {}, // Gebäude-ID -> Stufe
+    modules: {}, // Modul-ID -> Mk-Stufe
+    loadout: {}, // Schiff-ID -> [Modul-ID oder null, …]
+    mineT: 0, // Zeitpunkt, ab dem die Mine fördert
+    flags: {}, // einmalige Hinweise
     savedAt: 0,
   });
+
+  const level = (v, max) => Math.max(0, Math.min(max, Math.floor(num(v, 0))));
 
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -969,6 +1572,28 @@ const Save = (() => {
     if (raw.stats) for (const k of Object.keys(d.stats)) d.stats[k] = num(raw.stats[k], 0);
     if (raw.opts) for (const k of Object.keys(d.opts)) d.opts[k] = bool(raw.opts[k], d.opts[k]);
     d.savedAt = num(raw.savedAt, 0);
+
+    // Kampagne und Basis (ab Version 2)
+    d.progress = level(raw.progress, SECTORS.length);
+    if (raw.buildings) for (const b of BUILDINGS) if (raw.buildings[b.id]) d.buildings[b.id] = level(raw.buildings[b.id], 3);
+    if (raw.modules) for (const m of MODULES) if (raw.modules[m.id]) d.modules[m.id] = level(raw.modules[m.id], 3);
+    if (raw.loadout && typeof raw.loadout === 'object') {
+      for (const ship of SHIPS) {
+        const list = raw.loadout[ship.id];
+        if (Array.isArray(list)) d.loadout[ship.id] = list.slice(0, 4).map((m) => (typeof m === 'string' && MODULE_BY_ID[m] ? m : null));
+      }
+    }
+    d.mineT = num(raw.mineT, 0);
+    if (raw.flags && typeof raw.flags === 'object') for (const k of Object.keys(raw.flags)) d.flags[k] = !!raw.flags[k];
+
+    // Umstellung alter Spielstände (Version 1, Endlosmodus): Credits, Upgrades und
+    // Schiffe bleiben; das entfallene Upgrade "Startschild" wird erstattet.
+    if (num(raw.v, 1) < 2) {
+      const shield = level(d.upgrades.shield, 2);
+      d.credits += [0, 600, 3100][shield];
+      d.best.wave = 0;
+    }
+    delete d.upgrades.shield;
     return d;
   }
 
@@ -1219,7 +1844,7 @@ const UI = {
   },
 
   // Zeichnet einen Button und liefert true, wenn er ausgelöst wurde.
-  // opts: { disabled, color, align, sub, subColor, draw(ctx, x, y, w, h, focused) }
+  // opts: { disabled, color, align, sub, subColor, bare, silent, draw(ctx, x, y, w, h, focused) }
   button(ctx, label, x, y, w, h, opts = {}) {
     const i = this.count++;
     const p = Input.pointer;
@@ -1228,14 +1853,16 @@ const UI = {
     const focused = this.focus === i;
 
     const color = opts.color || COL.ui;
-    ctx.fillStyle = focused ? COL.panel2 : COL.panel;
-    ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = focused ? COL.accent : COL.faint;
-    ctx.fillRect(x, y, w, 1);
-    ctx.fillRect(x, y + h - 1, w, 1);
-    ctx.fillRect(x, y, 1, h);
-    ctx.fillRect(x + w - 1, y, 1, h);
-    if (focused) {
+    if (!opts.bare) {
+      ctx.fillStyle = focused ? COL.panel2 : COL.panel;
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = focused ? COL.accent : COL.faint;
+      ctx.fillRect(x, y, w, 1);
+      ctx.fillRect(x, y + h - 1, w, 1);
+      ctx.fillRect(x, y, 1, h);
+      ctx.fillRect(x + w - 1, y, 1, h);
+    }
+    if (focused && !opts.bare) {
       // kleine Pfeil-Markierung links
       Font.draw(ctx, '>', x + 3, y + Math.floor((h - 7) / 2), COL.accent);
     }
@@ -1276,15 +1903,30 @@ const UI = {
 <script>
 // ---- js/game.js ----
 'use strict';
-// Der eigentliche Spielablauf: ein "Run" vom Start bis zum Game Over.
+// Der eigentliche Spielablauf: ein Einsatz in einem Sektor (4 Wellen + Boss) oder im
+// endlosen Tiefraum.
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const PLAYER_Y = H - 24;
 const BOSS_SCALE = 2;
 
+// Hinweise, die in der ersten Welle eines Sektors zur Spezialeinheit erscheinen
+const SPECIAL_HINTS = {
+  splitter: 'TEILER ZERFALLEN BEIM ABSCHUSS IN SPLITTER',
+  cloaker: 'GETARNTE TARNJÄGER SIND UNVERWUNDBAR',
+  shieldbearer: 'SCHILDTRÄGER: ERST DEN SCHILD BRECHEN',
+  bomber: 'BOMBER: SCHIESS DIE BOMBEN AB!',
+  phaser: 'PHASENSPRINGER TELEPORTIEREN SICH',
+};
+// Wie dicht die Spezialeinheit ihre Reihe füllt (jede n-te Position)
+const SPECIAL_EVERY = { splitter: 1, cloaker: 2, shieldbearer: 2, bomber: 3, phaser: 3 };
+
 class Run {
-  constructor() {
+  constructor(sector = 1) {
+    this.sector = sector;
+    this.endless = sector === ENDLESS;
+    this.stage = 0; // Welle innerhalb des Einsatzes
     this.st = computeStats();
     const ship = this.st.ship;
     this.ship = ship;
@@ -1323,19 +1965,36 @@ class Run {
     this.touchId = -1;
     this.touchX = 0;
     this.touchPending = 0;
+    this.completed = false;
+    this.completeAfterClear = false;
+    this.freed = null; // befreiter Händler (Animation)
+    this.fx = []; // kurze Effekte (z. B. Flak-Leuchtspur)
+    Modules.init(this);
+    if (!this.endless) Backdrop.set(this.def().theme);
     this.nextWave();
+  }
+
+  // Sektor-Daten der aktuellen Welle (im Tiefraum wechseln die Sektoren alle 5 Wellen)
+  def() {
+    if (!this.endless) return SECTORS[this.sector - 1];
+    const block = Math.floor(Math.max(0, this.stage - 1) / 5);
+    return SECTORS[block % SECTORS.length];
   }
 
   // ------------------------------------------------------------------ Wellen
   nextWave() {
-    this.wave++;
+    this.stage++;
+    // Schwierigkeit: Sektor 1 = Wellen 1–5, Sektor 5 = 21–25, Tiefraum ab 26
+    this.wave = this.endless ? 25 + this.stage : (this.sector - 1) * 5 + this.stage;
+    const def = this.def();
+    if (this.endless) Backdrop.set(def.theme);
     this.phase = 'intro';
     this.phaseT = 0;
     this.vacuum = false;
     this.eb.length = 0;
     this.laser = null;
     this.vacuumAt = 0;
-    if (this.wave % 5 === 0) {
+    if (this.stage % 5 === 0) {
       this.form = null;
       this.spawnBoss();
       this.showBanner('WARNUNG!', 'BOSS: ' + BOSS_NAMES[this.boss.kind], COL.bad, 2.6);
@@ -1344,8 +2003,16 @@ class Run {
     } else {
       this.boss = null;
       this.spawnFormation();
-      const left = 5 - (this.wave % 5);
-      this.showBanner('WELLE ' + this.wave, left === 1 ? 'DANACH KOMMT EIN BOSS!' : 'BOSS IN ' + left + ' WELLEN', COL.accent, 1.9);
+      const k = this.stage % 5;
+      let title = 'WELLE ' + k + '/5';
+      let sub = k === 4 ? 'DANACH KOMMT DER BOSS!' : 'BOSS IN ' + (5 - k) + ' WELLEN';
+      let sub2 = '';
+      if (this.endless) title = 'TIEFRAUM - WELLE ' + this.stage;
+      if (k === 1) {
+        sub = (this.endless ? 'GEBIET: ' : 'SEKTOR ' + this.sector + ': ') + def.name;
+        sub2 = SPECIAL_HINTS[def.special] || '';
+      }
+      this.showBanner(title, sub, COL.accent, k === 1 ? 2.8 : 1.9, sub2);
       Audio8.playMusic('game');
     }
   }
@@ -1354,9 +2021,14 @@ class Run {
     const w = this.wave;
     const rows = Math.min(3 + Math.floor((w - 1) / 3), 6);
     const cols = Math.min(6 + Math.floor((w - 1) / 2), 10);
-    const pool = ENEMY_ORDER.filter(
-      (t) => t === 'drone' || (t === 'brute' && w >= 2) || (t === 'gunner' && w >= 3) || (t === 'diver' && w >= 4) || (t === 'elite' && w >= 7),
-    );
+    const def = this.def();
+    const k = ((this.stage - 1) % 5) + 1;
+    let pool;
+    if (this.endless) pool = ENEMY_ORDER.slice();
+    else pool = ENEMY_ORDER.filter((t) => def.pool[t] && def.pool[t] <= k);
+    const special = def.special;
+    const specialRow = rows >= 4 ? 1 : 0;
+    const every = SPECIAL_EVERY[special] || 2;
     const mid = (cols - 1) / 2;
     const shapes = [
       () => true,
@@ -1372,9 +2044,14 @@ class Run {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         if (!keep(r, c)) continue;
-        let idx = Math.floor(((rows - 1 - r) / rows) * pool.length);
-        if (Math.random() < 0.12) idx = Math.min(pool.length - 1, idx + 1);
-        const type = pool[idx];
+        let type;
+        if (r === specialRow && c % every === 0) {
+          type = special;
+        } else {
+          let idx = Math.floor(((rows - 1 - r) / rows) * pool.length);
+          if (Math.random() < 0.12) idx = Math.min(pool.length - 1, idx + 1);
+          type = pool[idx];
+        }
         this.enemies.push(this.makeEnemy(type, c * cw, r * ch, hpBonus));
       }
     }
@@ -1392,7 +2069,22 @@ class Run {
   makeEnemy(type, gx, gy, hpBonus) {
     const T = ENEMY_TYPES[type];
     const spr = Sprites.enemy(type, 0);
+    const shield = 3 + Math.floor(this.wave / 10);
     return {
+      // Zustände der Spezialeinheiten
+      cloaked: false,
+      cloakA: 1,
+      cloakT: rand(1, 3),
+      shield: type === 'shieldbearer' ? shield : 0,
+      shieldMax: shield,
+      shieldT: 0,
+      shieldHit: 0,
+      bombT: rand(2, 5),
+      seed: rand(0, 6.3),
+      phaseT: rand(2.5, 5),
+      blink: 0,
+      free: false,
+      escort: false,
       type,
       gx,
       gy,
@@ -1411,10 +2103,20 @@ class Run {
   }
 
   spawnBoss() {
-    const level = this.wave / 5;
-    const kind = (level - 1) % 3;
-    const variant = Math.floor((level - 1) / 3) % 3;
-    const hp = Math.round((70 + 55 * (level - 1) + 6 * (level - 1) * (level - 1)) * [1, 1.05, 1.25][kind]);
+    let kind;
+    let level;
+    let variant;
+    if (this.endless) {
+      const block = Math.floor((this.stage - 1) / 5);
+      kind = block % 5;
+      level = 6 + block;
+      variant = 1 + (Math.floor(block / 5) % 2);
+    } else {
+      kind = this.def().boss;
+      level = this.sector;
+      variant = 0;
+    }
+    const hp = Math.round((70 + 55 * (level - 1) + 6 * (level - 1) * (level - 1)) * [1, 1.05, 1.15, 1.25, 1.4][kind]);
     const spr = Sprites.boss(kind, variant, 0);
     this.enemies = [];
     this.boss = {
@@ -1440,11 +2142,16 @@ class Run {
       turret: 1,
       dir: 1,
       dying: 0,
+      ringRot: 0,
+      phase: 1,
+      baseX: W / 2,
+      blinkT: 9,
+      escortT: 4,
     };
   }
 
-  showBanner(title, sub, color, dur) {
-    this.banner = { title, sub, color, t: 0, dur };
+  showBanner(title, sub, color, dur, sub2 = '') {
+    this.banner = { title, sub, sub2, color, t: 0, dur };
   }
 
   // ------------------------------------------------------------------ Update
@@ -1468,6 +2175,18 @@ class Run {
     this.updateBoss(edt, dt);
     this.updateCourier(dt);
     this.updateDrops(dt);
+    Modules.update(this, dt);
+    if (this.freed) {
+      // Händler-Kapsel: sinkt kurz aus dem Wrack, winkt und fliegt dann davon
+      const f = this.freed;
+      f.t += dt;
+      if (f.t < 1.4) f.y += (f.y0 + 26 - f.y) * Math.min(1, dt * 3);
+      else f.y -= Math.min(75, (f.t - 1.4) * 55) * dt;
+      f.x += Math.sin(f.t * 2.4) * 10 * dt;
+      if (Math.random() < 0.6) this.parts.push({ x: f.x + rand(-2, 2), y: f.y + 10, vx: rand(-8, 8), vy: rand(20, 50), life: 0.4, max: 0.4, color: '#ffd23f', size: 1 });
+    }
+    for (const f of this.fx) f.life -= dt;
+    this.fx = this.fx.filter((f) => f.life > 0);
     this.updateParticles(dt);
     this.collisions();
     this.enemies = this.enemies.filter((e) => !e.dead);
@@ -1487,7 +2206,8 @@ class Run {
       if (!this.boss && this.enemies.length === 0) {
         const bonus = (5 + 5 * this.wave) * this.st.creditMult;
         this.credits += bonus;
-        this.showBanner('WELLE ' + this.wave + ' GESCHAFFT!', '+' + Math.floor(bonus) + ' ¤ BONUS', COL.good, 2.1);
+        const label = this.endless ? 'WELLE ' + this.stage : 'WELLE ' + this.stage + '/5';
+        this.showBanner(label + ' GESCHAFFT!', '+' + Math.floor(bonus) + ' ¤ BONUS', COL.good, 2.1);
         Audio8.play('wave');
         this.phase = 'clear';
         this.phaseT = 0;
@@ -1497,8 +2217,13 @@ class Run {
       }
     } else if (this.phase === 'clear') {
       if (this.phaseT > this.vacuumAt) this.vacuum = true;
-      if (this.phaseT > this.phaseLen && !this.drops.some((d) => d.kind === 'coin')) this.nextWave();
-      else if (this.phaseT > this.phaseLen + 2) this.nextWave();
+      const done = (this.phaseT > this.phaseLen && !this.drops.some((d) => d.kind === 'coin')) || this.phaseT > this.phaseLen + 2;
+      if (done && this.completeAfterClear) {
+        this.completed = true;
+        this.over = true;
+      } else if (done) {
+        this.nextWave();
+      }
     } else if (this.phase === 'dead') {
       if (this.phaseT > 2.6) this.over = true;
     }
@@ -1606,12 +2331,34 @@ class Run {
     Audio8.play('shoot');
   }
 
+  // Zusätzliches Spielergeschoss (z. B. von Modulen)
+  addBullet(x, y, vx, vy, o = {}) {
+    this.bullets.push({
+      x,
+      y,
+      vx,
+      vy,
+      speed: Math.hypot(vx, vy),
+      dmg: o.dmg || 1,
+      pierce: 0,
+      w: o.w || 2,
+      h: o.h || 2,
+      color: o.color || '#ffd23f',
+      homing: !!o.homing,
+      turn: o.turn || 5,
+      trail: o.trail,
+      life: o.life || 3,
+      hits: null,
+      dead: false,
+    });
+  }
+
   updateBullets(dt) {
     for (const b of this.bullets) {
       if (b.homing) {
         b.life -= dt;
         const tg = b.target;
-        if (!tg || (tg.isBoss ? tg !== this.boss || tg.dying : tg.dead)) b.target = this.findTarget(b);
+        if (!tg || (tg.isBoss ? tg !== this.boss || tg.dying : tg.dead || tg.cloaked)) b.target = this.findTarget(b);
         if (b.target) {
           const t = b.target;
           const tx = t.isBoss ? t.x : t.x + t.w / 2;
@@ -1621,11 +2368,12 @@ class Run {
           let diff = want - cur;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          cur += clamp(diff, -5 * dt, 5 * dt);
+          const turn = (b.turn || 5) * dt;
+          cur += clamp(diff, -turn, turn);
           b.vx = Math.cos(cur) * b.speed;
           b.vy = Math.sin(cur) * b.speed;
         }
-        if (Math.random() < 0.5) this.parts.push({ x: b.x, y: b.y + 2, vx: 0, vy: 10, life: 0.2, max: 0.2, color: '#ff9a3c', size: 1 });
+        if (Math.random() < 0.5) this.parts.push({ x: b.x, y: b.y + 2, vx: 0, vy: 10, life: 0.2, max: 0.2, color: b.trail || '#ff9a3c', size: 1 });
         if (b.life <= 0) b.dead = true;
       }
       b.x += b.vx * dt;
@@ -1638,7 +2386,7 @@ class Run {
     let best = null;
     let bestD = Infinity;
     for (const e of this.enemies) {
-      if (e.dead || e.y < -5) continue;
+      if (e.dead || e.cloaked || e.y < -5) continue;
       const d = Math.hypot(e.x + e.w / 2 - b.x, e.y + e.h / 2 - b.y);
       if (d < bestD) {
         bestD = d;
@@ -1654,10 +2402,36 @@ class Run {
 
   updateEnemyBullets(edt) {
     for (const b of this.eb) {
+      if (b.dead) continue;
       b.x += b.vx * edt;
       b.y += b.vy * edt;
+      if (b.kind === 'bomb') {
+        b.fuse -= edt;
+        if (b.fuse <= 0 || b.y > H * 0.68) this.burstBomb(b);
+      }
       if (b.y > H + 6 || b.y < -20 || b.x < -10 || b.x > W + 10) b.dead = true;
     }
+  }
+
+  // Bombe zerplatzt in Splitter
+  burstBomb(b) {
+    b.dead = true;
+    const n = 8;
+    const sp = 55 + this.wave;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.2;
+      this.eb.push({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2, color: '#ff9a3c', kind: 'orb', dead: false });
+    }
+    this.explode(b.x, b.y, '#ff9a3c', 12, 50);
+    Audio8.play('kill');
+  }
+
+  // Bombe wird abgeschossen (ohne Splitter)
+  defuseBomb(b) {
+    b.dead = true;
+    this.score += 15;
+    this.explode(b.x, b.y, '#ffd23f', 8, 40);
+    Audio8.play('hit');
   }
 
   enemyShoot(x, y, aimed, speedMul = 1) {
@@ -1684,7 +2458,7 @@ class Run {
         let maxY = -Infinity;
         let alive = 0;
         for (const e of this.enemies) {
-          if (e.minion || e.dead) continue;
+          if (e.minion || e.free || e.dead) continue;
           alive++;
           minG = Math.min(minG, e.gx);
           maxG = Math.max(maxG, e.gx);
@@ -1716,7 +2490,7 @@ class Run {
             f.fireT = Math.max(0.35, 1.5 - this.wave * 0.06) * rand(0.6, 1.4);
             const front = new Map();
             for (const e of this.enemies) {
-              if (e.dive || e.dead) continue;
+              if (e.dive || e.dead || e.free || e.minion || e.cloaked) continue;
               const cur = front.get(e.gx);
               if (!cur || cur.gy < e.gy) front.set(e.gx, e);
             }
@@ -1736,12 +2510,19 @@ class Run {
 
     for (const e of this.enemies) {
       e.flash = Math.max(0, e.flash - edt);
+      e.shieldHit = Math.max(0, e.shieldHit - edt);
+      e.cloakA += ((e.cloaked ? 0.12 : 1) - e.cloakA) * Math.min(1, edt * 8);
       if (e.dive) this.updateDive(e, edt);
+      else if (e.free) {
+        e.x = clamp(e.x + Math.cos(this.time * 1.3 + e.seed) * 22 * edt, 6, W - e.w - 6);
+        e.y += Math.sin(this.time * 2.2 + e.seed) * 8 * edt;
+      }
       else if (f) {
         e.x = f.x + e.gx;
         e.y = f.y + e.gy;
       }
       if (!fighting || e.dead) continue;
+      this.updateSpecial(e, edt);
       if (e.type === 'gunner' && !e.dive) {
         e.shootT -= edt;
         if (e.shootT <= 0) {
@@ -1761,6 +2542,58 @@ class Run {
     }
   }
 
+  // Verhalten der Spezialeinheiten
+  updateSpecial(e, edt) {
+    if (e.type === 'cloaker') {
+      e.cloakT -= edt;
+      if (e.cloakT <= 0) {
+        e.cloaked = !e.cloaked;
+        e.cloakT = e.cloaked ? rand(1.6, 2.4) : rand(2.2, 3.2);
+        if (!e.cloaked) this.enemyShoot(e.x + 5, e.y + e.h, true);
+      }
+    } else if (e.type === 'shieldbearer') {
+      if (e.shield <= 0) {
+        e.shieldT -= edt;
+        if (e.shieldT <= 0) e.shield = e.shieldMax;
+      }
+    } else if (e.type === 'bomber') {
+      e.bombT -= edt;
+      if (e.bombT <= 0 && !e.dive) {
+        e.bombT = rand(4, 7) / (1 + this.wave * 0.02);
+        this.eb.push({ x: e.x + 5, y: e.y + e.h + 2, vx: 0, vy: 38 + this.wave * 0.6, r: 3, color: '#ff9a3c', kind: 'bomb', fuse: rand(1.3, 2.0), dead: false });
+        Audio8.play('eshoot');
+      }
+    } else if (e.type === 'phaser') {
+      if (e.blink > 0) {
+        e.blink -= edt;
+        if (e.blink <= 0) {
+          // nach dem Auftauchen: Fächer auf den Spieler
+          const x = e.x + 5;
+          const y = e.y + e.h;
+          const a = Math.atan2(this.p.y - y, this.p.x - x);
+          const sp = Math.min(150, 75 + this.wave * 3) * 0.85;
+          for (const o of [-0.22, 0, 0.22]) this.eb.push({ x, y, vx: Math.cos(a + o) * sp, vy: Math.sin(a + o) * sp, r: 2, color: '#b78cff', kind: 'orb', dead: false });
+          Audio8.play('eshoot');
+        }
+      }
+      e.phaseT -= edt;
+      if (e.phaseT <= 0) {
+        e.phaseT = rand(3.5, 6);
+        this.teleport(e);
+      }
+    }
+  }
+
+  teleport(e) {
+    this.explode(e.x + 5, e.y + 4, '#b78cff', 10, 40);
+    e.free = true;
+    e.dive = null;
+    e.x = rand(8, W - 19);
+    e.y = rand(36, 130);
+    e.blink = 0.4;
+    Audio8.play('warp');
+  }
+
   startDive(e) {
     e.dive = { t: 0, phase: 'down', vy: 90 + this.wave * 2, sx: 60 + this.wave, shot: false };
   }
@@ -1770,15 +2603,19 @@ class Run {
     d.t += edt;
     if (d.phase === 'down') {
       const cx = e.x + e.w / 2;
+      if (d.kick) {
+        e.x += d.kick * edt;
+        d.kick *= Math.pow(0.2, edt);
+      }
       e.x += clamp((this.p.x - cx) / 40, -1, 1) * d.sx * edt + Math.sin(d.t * 6) * 30 * edt;
       e.x = clamp(e.x, 2, W - e.w - 2);
       e.y += d.vy * edt;
-      if (!d.shot && e.y > 110 && this.phase === 'fight') {
+      if (!d.shot && !d.noShot && e.y > 110 && this.phase === 'fight') {
         d.shot = true;
         this.enemyShoot(e.x + 5, e.y + e.h, true);
       }
       if (e.y > H + 12) {
-        if (e.minion || !this.form) {
+        if (e.minion || e.free || !this.form) {
           e.dead = true;
         } else {
           d.phase = 'return';
@@ -1845,6 +2682,7 @@ class Run {
     const aim = (x, y) => Math.atan2(this.p.y - y, this.p.x - x);
     const bottom = b.y + b.h / 2 - 4;
 
+    const enraged2 = b.hp < b.maxHp * 0.25;
     if (b.kind === 0) {
       // Wächter: Fächerschüsse, ruft Drohnen herbei
       b.x = W / 2 + Math.sin(b.t * 0.7 * sp) * 120;
@@ -1904,7 +2742,32 @@ class Run {
           shoot(b.x, b.y + 8, Math.PI / 2 - s, bs * 0.8, '#5ee7ff');
         }
       }
-    } else {
+    } else if (b.kind === 2) {
+      // Kerkermeister: rotierende Geschossringe, Seitenkanonen, Begleitjäger
+      b.x = W / 2 + Math.sin(b.t * 0.5 * sp) * 95;
+      b.y = b.ty + Math.sin(b.t * 1.1) * 8;
+      b.ringRot += edt * 0.9;
+      b.a1 -= edt * sp;
+      if (b.a1 <= 0) {
+        b.a1 = 2.6;
+        const n = enraged ? 16 : 12;
+        for (let i = 0; i < n; i++) shoot(b.x, b.y, b.ringRot + (i / n) * Math.PI * 2, bs * 0.62, '#5ee7ff');
+        Audio8.play('eshoot');
+      }
+      b.a2 -= edt * sp;
+      if (b.a2 <= 0) {
+        b.a2 = 1.3;
+        b.turret *= -1;
+        const tx = b.x + b.turret * 24;
+        shoot(tx, bottom, aim(tx, bottom), bs * 1.05, '#ffd23f');
+      }
+      b.escortT -= edt;
+      if (b.escortT <= 0) {
+        b.escortT = enraged ? 7 : 9;
+        const have = this.enemies.filter((e) => e.escort && !e.dead).length;
+        for (let i = have; i < Math.min(3, have + 2); i++) this.spawnEscort(b.x + (i % 2 ? 30 : -30), b.y + 10);
+      }
+    } else if (b.kind === 3) {
       // Festung: Geschütztürme, Laser und (wütend) Bombenregen
       if (!this.laser) {
         b.x += b.dir * (30 + lvl * 3) * sp * edt;
@@ -1928,20 +2791,9 @@ class Run {
       b.a2 -= edt;
       if (b.a2 <= 0 && !this.laser) {
         b.a2 = enraged ? 5 : 7;
-        this.laser = { t: 0, warn: 1.1, fire: 0.8, w: 10 };
-        Audio8.play('charge');
+        this.startLaser(1.1, 0.8, 10);
       }
-      if (this.laser) {
-        const L = this.laser;
-        L.t += edt;
-        if (L.t < L.warn) b.x += clamp(this.p.x - b.x, -70 * edt, 70 * edt);
-        if (L.t >= L.warn && !L.fired) {
-          L.fired = true;
-          Audio8.play('laser');
-          this.addShake(4);
-        }
-        if (L.t > L.warn + L.fire) this.laser = null;
-      }
+      this.updateLaser(edt, 70);
       if (enraged) {
         b.a3 -= edt;
         if (b.a3 <= 0) {
@@ -1949,7 +2801,111 @@ class Run {
           shoot(rand(10, W - 10), -4, Math.PI / 2, bs * 0.7, '#ffd23f');
         }
       }
+    } else {
+      // Schlund: drei Phasen je nach verbleibender Hülle
+      const ph = enraged2 ? 3 : enraged ? 2 : 1;
+      if (ph !== b.phase) {
+        b.phase = ph;
+        b.a1 = 1;
+        b.a2 = 2;
+        this.floaters.push({ x: b.x, y: b.y + 20, text: 'PHASE ' + ph, color: COL.bad, life: 1.2 });
+        Audio8.play('warn');
+      }
+      if (!this.laser) b.baseX += Math.sin(b.t * 0.6) * 60 * edt;
+      b.baseX = clamp(b.baseX, 60, W - 60);
+      b.x = b.baseX + Math.sin(b.t * 1.7) * 10;
+      b.y = b.ty + Math.sin(b.t * 1.2) * 8;
+      // gelegentlicher Sprung
+      b.blinkT -= edt;
+      if (b.blinkT <= 0 && !this.laser) {
+        b.blinkT = rand(8, 12) / sp;
+        this.explode(b.x, b.y, '#b78cff', 24, 80);
+        b.baseX = clamp(this.p.x + rand(-90, 90), 60, W - 60);
+        b.x = b.baseX;
+        this.explode(b.x, b.y, '#b78cff', 24, 80);
+        Audio8.play('warp');
+      }
+      // Spirale + gezielte Schüsse (alle Phasen)
+      b.a1 -= edt * sp;
+      if (b.a1 <= 0) {
+        b.a1 = ph === 1 ? 0.14 : 0.11;
+        b.ringRot += 0.42;
+        shoot(b.x, b.y + 6, b.ringRot, bs * 0.7, '#b78cff');
+        shoot(b.x, b.y + 6, b.ringRot + Math.PI, bs * 0.7, '#b78cff');
+      }
+      b.a3 -= edt * sp;
+      if (b.a3 <= 0) {
+        b.a3 = ph === 3 ? 1.2 : 1.8;
+        shoot(b.x, bottom, aim(b.x, bottom), bs * 1.15, '#ff4d5e');
+        shoot(b.x - 10, bottom, aim(b.x - 10, bottom), bs * 1.15, '#ff4d5e');
+        shoot(b.x + 10, bottom, aim(b.x + 10, bottom), bs * 1.15, '#ff4d5e');
+      }
+      // Phase 2+: Fächer und Phasenspringer
+      if (ph >= 2) {
+        b.a2 -= edt;
+        if (b.a2 <= 0) {
+          b.a2 = ph === 3 ? 6 : 7;
+          const n = 9;
+          for (let i = 0; i < n; i++) shoot(b.x, bottom, Math.PI / 2 - 0.7 + (1.4 * i) / (n - 1), bs * 0.9, '#ff5ce1');
+          if (this.enemies.filter((e) => !e.dead).length < 4) {
+            for (const dx of [-40, 40]) {
+              const e = this.makeEnemy('phaser', 0, 0, Math.floor(this.wave / 10));
+              e.x = clamp(b.x + dx, 8, W - 19);
+              e.y = b.y + 14;
+              e.free = true;
+              e.escort = true;
+              e.phaseT = rand(1, 2);
+              this.enemies.push(e);
+            }
+          }
+        }
+      }
+      // Phase 3: Strahl
+      if (ph === 3) {
+        b.a4 = (b.a4 === undefined ? 3 : b.a4) - edt;
+        if (b.a4 <= 0 && !this.laser) {
+          b.a4 = 6.5;
+          this.startLaser(1.0, 1.0, 14);
+        }
+      }
+      this.updateLaser(edt, 60, (dx) => (b.baseX += dx));
     }
+  }
+
+  // Laser, der vom Boss aus senkrecht nach unten feuert (Festung, Schlund)
+  startLaser(warn, fire, w) {
+    this.laser = { t: 0, warn, fire, w, fired: false };
+    Audio8.play('charge');
+  }
+
+  updateLaser(edt, track, move) {
+    const L = this.laser;
+    const b = this.boss;
+    if (!L || !b) return;
+    L.t += edt;
+    if (L.t < L.warn) {
+      const dx = clamp(this.p.x - b.x, -track * edt, track * edt);
+      if (move) move(dx);
+      else b.x += dx;
+    }
+    if (L.t >= L.warn && !L.fired) {
+      L.fired = true;
+      Audio8.play('laser');
+      this.addShake(4);
+    }
+    if (L.t > L.warn + L.fire) this.laser = null;
+  }
+
+  // Begleitjäger des Kerkermeisters: schweben frei und schießen gezielt
+  spawnEscort(x, y) {
+    const e = this.makeEnemy('gunner', 0, 0, Math.floor(this.wave / 10));
+    e.x = clamp(x - 5, 8, W - 19);
+    e.y = y;
+    e.free = true;
+    e.escort = true;
+    e.minion = true;
+    this.enemies.push(e);
+    this.explode(e.x + 5, e.y + 4, '#5ee7ff', 8, 30);
   }
 
   spawnMinion(x, y) {
@@ -2014,20 +2970,23 @@ class Run {
         d.x = clamp(d.x + d.vx * dt, 3, W - 3);
         d.y += d.vy * dt;
       }
-      if (alive && Math.abs(dx) < 9 && Math.abs(dy) < 9) {
-        d.dead = true;
-        if (d.kind === 'coin') {
-          const v = d.value * this.st.creditMult;
-          this.credits += v;
-          this.floaters.push({ x: d.x, y: d.y - 6, text: '+' + Math.max(1, Math.round(v)), color: COL.accent, life: 0.6 });
-          Audio8.play('coin');
-        } else {
-          this.applyPower(d.type);
-        }
-      }
+      if (alive && Math.abs(dx) < 9 && Math.abs(dy) < 9) this.collectDrop(d);
       if (d.y > H + 8) d.dead = true;
     }
     this.drops = this.drops.filter((d) => !d.dead);
+  }
+
+  collectDrop(d) {
+    if (d.dead) return;
+    d.dead = true;
+    if (d.kind === 'coin') {
+      const v = d.value * this.st.creditMult;
+      this.credits += v;
+      this.floaters.push({ x: d.x, y: d.y - 6, text: '+' + Math.max(1, Math.round(v)), color: COL.accent, life: 0.6 });
+      Audio8.play('coin');
+    } else {
+      this.applyPower(d.type);
+    }
   }
 
   applyPower(type) {
@@ -2080,7 +3039,7 @@ class Run {
     for (const b of this.bullets) {
       if (b.dead) continue;
       for (const e of this.enemies) {
-        if (e.dead || (b.hits && b.hits.includes(e))) continue;
+        if (e.dead || e.cloaked || (b.hits && b.hits.includes(e))) continue;
         if (b.x + b.w / 2 > e.x && b.x - b.w / 2 < e.x + e.w && b.y - b.h / 2 < e.y + e.h && b.y + b.h / 2 > e.y) {
           this.damageEnemy(e, b.dmg, true);
           if (b.pierce > 0) {
@@ -2090,6 +3049,14 @@ class Run {
             b.dead = true;
             break;
           }
+        }
+      }
+      if (b.dead) continue;
+      for (const q of this.eb) {
+        if (q.kind === 'bomb' && !q.dead && Math.abs(b.x - q.x) < 4 + b.w / 2 && Math.abs(b.y - q.y) < 4 + b.h / 2) {
+          this.defuseBomb(q);
+          b.dead = true;
+          break;
         }
       }
       if (b.dead) continue;
@@ -2122,6 +3089,7 @@ class Run {
     if (this.phase === 'dead') return;
     // Gegnerschüsse
     for (const b of this.eb) {
+      if (b.dead) continue;
       if (Math.abs(b.x - p.x) < 4 + b.r && Math.abs(b.y - p.y) < 4 + b.r + (b.kind === 'shot' ? 2 : 0)) {
         b.dead = true;
         this.hurtPlayer();
@@ -2141,6 +3109,19 @@ class Run {
   }
 
   damageEnemy(e, dmg, canCrit) {
+    if (e.dead) return;
+    if (e.cloaked && dmg < 50) return;
+    if (e.shield > 0 && dmg < 50) {
+      e.shield -= dmg;
+      e.shieldHit = 0.15;
+      if (e.shield <= 0) {
+        e.shield = 0;
+        e.shieldT = rand(5, 6);
+        this.explode(e.x + 5, e.y + e.h + 2, '#5ee7ff', 10, 40);
+        Audio8.play('shield');
+      } else Audio8.play('hit');
+      return;
+    }
     if (canCrit && Math.random() < this.st.crit) {
       dmg *= 2;
       Audio8.play('crit');
@@ -2163,6 +3144,19 @@ class Run {
     const cy = e.y + e.h / 2;
     this.explode(cx, cy, Sprites.ENEMY_PAL[e.type].a, 12, 60);
     Audio8.play('kill');
+    if (e.type === 'splitter' && !this.noSplit) {
+      for (const dir of [-1, 1]) {
+        const m = this.makeEnemy('splitling', 0, 0, 0);
+        m.x = clamp(cx - 3 + dir * 4, 2, W - 10);
+        m.y = cy - 2;
+        m.minion = true;
+        this.startDive(m);
+        m.dive.kick = dir * 90;
+        m.dive.noShot = true;
+        m.dive.vy *= 0.8;
+        this.enemies.push(m);
+      }
+    }
     if (e.minion) {
       if (Math.random() < 0.3) this.dropCoins(cx, cy, 1 + Math.floor(w / 10), 2);
       return;
@@ -2198,17 +3192,32 @@ class Run {
     this.credits += bonus;
     this.laser = null;
     this.eb.length = 0;
+    this.noSplit = true;
     for (const e of this.enemies) if (!e.dead) this.killEnemy(e);
+    this.noSplit = false;
     this.dropCoins(b.x, b.y, 40 * b.level * (1 + (this.wave - 1) * 0.1), 14);
     this.dropPower(b.x - 14, b.y);
     this.dropPower(b.x + 14, b.y);
-    this.showBanner('BOSS BESIEGT!', '+' + Math.floor(bonus) + ' ¤ BELOHNUNG', COL.good, 3);
-    Audio8.play('victory');
-    Audio8.playMusic('game');
     this.phase = 'clear';
     this.phaseT = 0;
     this.phaseLen = 3.4;
     this.vacuumAt = 1.6;
+    Audio8.play('victory');
+    if (!this.endless) {
+      this.completeAfterClear = true;
+      Audio8.stopMusic();
+      if (b.kind === 2 && Save.data.progress < 3) {
+        // Kerkermeister besiegt: der Händler wird aus seinem Käfig befreit
+        this.freed = { x: b.x, y: b.y, y0: b.y, t: 0 };
+        this.phaseLen = 4.6;
+        this.showBanner('HÄNDLER BEFREIT!', 'ER FLIEGT ZU DEINER BASIS', COL.accent, 4);
+        return;
+      }
+      this.showBanner('SEKTOR GESICHERT!', '+' + Math.floor(bonus) + ' ¤ BELOHNUNG', COL.good, 3.4);
+      return;
+    }
+    this.showBanner('BOSS BESIEGT!', '+' + Math.floor(bonus) + ' ¤ BELOHNUNG', COL.good, 3);
+    Audio8.playMusic('game');
   }
 
   hurtPlayer() {
@@ -2232,6 +3241,7 @@ class Run {
     this.power.multi = 0;
     this.power.rapid = 0;
     Audio8.play('hurt');
+    if (p.lives <= 0 && Modules.onDeath(this)) return;
     if (p.lives <= 0) {
       this.phase = 'dead';
       this.phaseT = 0;
@@ -2289,29 +3299,49 @@ class Run {
 
   finish() {
     if (this.summary) return this.summary;
-    const cleared = Math.max(0, this.wave - 1);
-    const survival = Math.floor(10 * Math.pow(cleared, 1.5) * this.st.creditMult);
-    const collected = Math.floor(this.credits);
-    const total = collected + survival;
     const d = Save.data;
+    // Überlebensbonus: jede überstandene Welle zählt nach ihrer Schwierigkeit
+    const cleared = this.completed ? this.stage : Math.max(0, this.stage - 1);
+    const base = this.wave - this.stage;
+    let survival = 0;
+    for (let i = 1; i <= cleared; i++) survival += 6 + 3 * (base + i);
+    survival = Math.floor(survival * this.st.creditMult);
+    // Sektorbonus beim Abschluss
+    const firstClear = this.completed && !this.endless && this.sector > d.progress;
+    const sectorBonus = this.completed ? Math.floor((firstClear ? 150 : 40) * this.sector * this.st.creditMult) : 0;
+    const collected = Math.floor(this.credits);
+    const total = collected + survival + sectorBonus;
     d.credits += total - this.banked;
     this.banked = total;
     d.stats.runs++;
     d.stats.kills += this.kills;
     d.stats.bosses += this.bossKills;
     d.stats.earned += total;
-    const bestWave = this.wave > d.best.wave;
+    if (firstClear) {
+      d.progress = this.sector;
+      if (this.sector === 1) d.modules.autocannon = Math.max(1, d.modules.autocannon || 0);
+      if (this.sector === 3) d.buildings.trader = Math.max(1, d.buildings.trader || 0);
+    }
+    const bestWave = this.endless && this.stage > d.best.wave;
     const bestScore = this.score > d.best.score;
-    if (bestWave) d.best.wave = this.wave;
+    if (bestWave) d.best.wave = this.stage;
     if (bestScore) d.best.score = this.score;
     Save.save();
     this.summary = {
-      wave: this.wave,
+      sector: this.sector,
+      endless: this.endless,
+      completed: this.completed,
+      firstClear,
+      unlocks: firstClear ? SECTORS[this.sector - 1].rewards : [],
+      stage: this.stage,
+      cleared,
+      wave: this.stage,
       score: this.score,
       kills: this.kills,
       bosses: this.bossKills,
       collected,
       survival,
+      sectorBonus,
       total,
       bestWave,
       bestScore,
@@ -2329,7 +3359,31 @@ class Run {
     // Gegner
     for (const e of this.enemies) {
       const spr = Sprites.enemy(e.type, frame);
-      ctx.drawImage(e.flash > 0 ? spr.white : spr.img, Math.round(e.x), Math.round(e.y));
+      const ex = Math.round(e.x);
+      const ey = Math.round(e.y);
+      if (e.cloakA < 0.98) {
+        // Tarnung: fast unsichtbar mit Flimmern
+        ctx.globalAlpha = e.cloakA;
+        ctx.drawImage(spr.img, ex, ey);
+        ctx.globalAlpha = 1;
+        if (e.cloaked && Math.random() < 0.3) {
+          ctx.fillStyle = '#9fb8ff';
+          ctx.fillRect(ex + Math.floor(Math.random() * e.w), ey + Math.floor(Math.random() * e.h), 1, 1);
+        }
+        continue;
+      }
+      if (e.blink > 0 && Math.floor(e.blink * 20) % 2 === 0) continue;
+      ctx.drawImage(e.flash > 0 ? spr.white : spr.img, ex, ey);
+      if (e.shield > 0) {
+        // Energieschild als Bogen unter dem Schildträger
+        ctx.fillStyle = e.shieldHit > 0 ? '#ffffff' : e.shield >= e.shieldMax ? '#5ee7ff' : '#3a9fc0';
+        const cx = ex + e.w / 2;
+        const cy = ey + e.h - 1;
+        for (let i = -6; i <= 6; i++) {
+          const a = (i / 6) * 1.25;
+          ctx.fillRect(Math.round(cx + Math.sin(a) * 9) - 1, Math.round(cy + Math.cos(a) * 5), 2, 1);
+        }
+      }
     }
     // Boss
     const b = this.boss;
@@ -2337,6 +3391,18 @@ class Run {
       const spr = Sprites.boss(b.kind, b.variant, Math.floor(this.time * 3) % 2);
       const blink = b.dying > 0 && Math.floor(b.dying * 15) % 2 === 0;
       ctx.drawImage(b.flash > 0 || blink ? spr.white : spr.img, Math.round(b.x - b.w / 2), Math.round(b.y - b.h / 2), b.w, b.h);
+    }
+    // Befreiter Händler
+    if (this.freed) {
+      const spr = Sprites.pod();
+      const fx = Math.round(this.freed.x);
+      const fy = Math.round(this.freed.y);
+      ctx.drawImage(spr.img, fx - spr.w, fy - spr.h, spr.w * 2, spr.h * 2);
+      if (Math.floor(this.time * 10) % 2) {
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillRect(fx - 1, fy + spr.h, 3, 4);
+      }
+      if (this.freed.t > 0.6 && this.freed.t < 2.6) Font.draw(ctx, 'DANKE!', fx, fy - spr.h - 10, COL.good, { align: 'center', shadow: COL.shadow });
     }
     // Kurier
     if (this.courier) {
@@ -2385,7 +3451,17 @@ class Run {
     }
     // Gegnerschüsse
     for (const s of this.eb) {
-      if (s.kind === 'shot') {
+      if (s.kind === 'bomb') {
+        const bx = Math.round(s.x);
+        const by = Math.round(s.y);
+        ctx.fillStyle = '#7a4a2a';
+        ctx.fillRect(bx - 2, by - 3, 5, 7);
+        ctx.fillRect(bx - 3, by - 2, 7, 5);
+        ctx.fillStyle = '#ff9a3c';
+        ctx.fillRect(bx - 1, by - 1, 2, 2);
+        ctx.fillStyle = Math.floor(s.fuse * (s.fuse < 0.6 ? 16 : 6)) % 2 ? '#ffffff' : '#ff4d5e';
+        ctx.fillRect(bx, by - 5, 1, 2);
+      } else if (s.kind === 'shot') {
         const zig = Math.floor((this.time * 12 + s.x) % 2);
         ctx.fillStyle = s.color;
         ctx.fillRect(Math.round(s.x - 1 + zig), Math.round(s.y - 3), 2, 3);
@@ -2413,6 +3489,14 @@ class Run {
       ctx.drawImage(spr.img, sx, sy);
       if (p.shield > 0) drawRing(ctx, p.x, p.y, 11, this.time, p.shield);
     }
+    Modules.draw(this, ctx);
+    for (const f of this.fx) {
+      ctx.globalAlpha = Math.min(1, f.life * 8);
+      ctx.fillStyle = f.color;
+      const n = 6;
+      for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(f.x1 + ((f.x2 - f.x1) * i) / n), Math.round(f.y1 + ((f.y2 - f.y1) * i) / n), 1, 1);
+    }
+    ctx.globalAlpha = 1;
     // Partikel
     for (const q of this.parts) {
       ctx.globalAlpha = Math.min(1, (q.life / q.max) * 1.5);
@@ -2436,6 +3520,11 @@ class Run {
 
   drawHud(ctx) {
     const p = this.p;
+    // dunkler Streifen hinter der oberen Anzeige (lesbar auf hellen Hintergründen)
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, W, 12);
+    ctx.globalAlpha = 1;
     // Pause-Knopf (für Touch-Geräte ohne Tastatur)
     ctx.fillStyle = COL.faint;
     ctx.fillRect(3, 2, 9, 9);
@@ -2443,7 +3532,8 @@ class Run {
     ctx.fillRect(5, 4, 2, 5);
     ctx.fillRect(8, 4, 2, 5);
     Font.draw(ctx, String(this.score).padStart(6, '0'), 16, 3, COL.ui, { shadow: COL.shadow });
-    Font.draw(ctx, 'WELLE ' + this.wave, W / 2, 3, this.wave % 5 === 0 ? COL.bad : COL.accent, { align: 'center', shadow: COL.shadow });
+    const label = this.endless ? 'TIEFRAUM ' + this.stage : 'S' + this.sector + ' WELLE ' + Math.min(5, this.stage) + '/5';
+    Font.draw(ctx, label, W / 2, 3, this.stage % 5 === 0 ? COL.bad : COL.accent, { align: 'center', shadow: COL.shadow });
     Font.draw(ctx, Math.floor(this.credits) + ' ¤', W - 4, 3, COL.accent, { align: 'right', shadow: COL.shadow });
 
     // Leben & Schild
@@ -2456,6 +3546,7 @@ class Run {
       Font.draw(ctx, '■', x + 3, H - 10, COL.cyan);
       x += 7;
     }
+    Modules.drawHud(this, ctx, x + 6);
 
     // Aktive Powerups
     let px = W - 6;
@@ -2494,6 +3585,7 @@ class Run {
       const y = 108;
       Font.draw(ctx, bn.title, W / 2, y, bn.color, { align: 'center', scale: 2, shadow: COL.shadow });
       if (bn.sub) Font.draw(ctx, bn.sub, W / 2, y + 22, COL.ui, { align: 'center', shadow: COL.shadow });
+      if (bn.sub2) Font.draw(ctx, bn.sub2, W / 2, y + 34, COL.dim, { align: 'center', shadow: COL.shadow });
     }
   }
 }
@@ -2524,9 +3616,304 @@ function drawRing(ctx, cx, cy, r, time, strength) {
 }
 </script>
 <script>
+// ---- js/modules.js ----
+'use strict';
+// Schiffsmodule im Einsatz: Auto-Kanone, Flak, Sammeldrohne, Reparaturdrohne,
+// Schildgenerator, Raketenwerfer und Orbit-Drohne. Werte je Stufe (Mk I–III).
+
+const MOD_VALUES = {
+  autocannon: { cd: [1.6, 1.2, 0.9], dmg: [1, 1, 2] },
+  flak: { cd: [2.2, 1.6, 1.1], range: [36, 46, 58] },
+  collector: { speed: [70, 100, 140], radius: [90, 150, 999] },
+  repair: { lives: [1, 2, 2], shield: [0, 0, 1] },
+  shieldgen: { period: [30, 24, 18], cap: [1, 1, 2] },
+  rockets: { cd: [4.5, 3.5, 2.6] },
+  orbiter: { count: [1, 1, 2], speed: [3.2, 4.4, 4.4] },
+};
+
+const Modules = (() => {
+  function init(run) {
+    const m = {};
+    for (const { id, lvl } of run.st.modules) {
+      if (!lvl || !MOD_VALUES[id]) continue;
+      const i = Math.min(3, lvl) - 1;
+      m[id] = { i, t: 0, x: run.p.x, y: run.p.y + 10, side: 1 };
+    }
+    if (m.autocannon) m.autocannon.t = 1;
+    if (m.rockets) m.rockets.t = 2;
+    if (m.repair) m.repair.ready = true;
+    if (m.orbiter) m.orbiter.hit = [0, 0];
+    run.mods = m;
+  }
+
+  function has(run, id) {
+    return !!(run.mods && run.mods[id]);
+  }
+
+  // Nächster Gegner (oder Boss) von einem Punkt aus
+  function nearest(run, x, y) {
+    let best = null;
+    let bestD = Infinity;
+    for (const e of run.enemies) {
+      if (e.dead || e.cloaked || e.y < 0) continue;
+      const d = Math.hypot(e.x + e.w / 2 - x, e.y + e.h / 2 - y);
+      if (d < bestD) {
+        bestD = d;
+        best = { x: e.x + e.w / 2, y: e.y + e.h / 2 };
+      }
+    }
+    const b = run.boss;
+    if (b && !b.dying && run.phase === 'fight') {
+      const d = Math.hypot(b.x - x, b.y - y);
+      if (d < bestD) best = { x: b.x, y: b.y };
+    }
+    return best;
+  }
+
+  function update(run, dt) {
+    const m = run.mods;
+    if (!m) return;
+    const p = run.p;
+    const alive = run.phase !== 'dead';
+    const fighting = run.phase === 'fight';
+
+    // Auto-Kanone: langsamer, gezielter Schuss
+    const ac = m.autocannon;
+    if (ac && alive) {
+      ac.t -= dt;
+      if (ac.t <= 0 && fighting) {
+        const sx = p.x + ac.side * 7;
+        const sy = p.y - 2;
+        const tg = nearest(run, sx, sy);
+        if (tg) {
+          ac.side *= -1;
+          ac.t = MOD_VALUES.autocannon.cd[ac.i];
+          const a = Math.atan2(tg.y - sy, tg.x - sx);
+          const sp = 230;
+          run.addBullet(sx, sy, Math.cos(a) * sp, Math.sin(a) * sp, { dmg: MOD_VALUES.autocannon.dmg[ac.i], w: 2, h: 2, color: '#ffd23f' });
+          run.parts.push({ x: sx, y: sy, vx: 0, vy: -10, life: 0.15, max: 0.15, color: '#ffffff', size: 2 });
+          Audio8.play('flak');
+        }
+      }
+    }
+
+    // Flak: schießt das nächste feindliche Geschoss in Reichweite ab
+    const fl = m.flak;
+    if (fl && alive) {
+      fl.t = Math.max(0, fl.t - dt);
+      if (fl.t <= 0) {
+        const R = MOD_VALUES.flak.range[fl.i];
+        let best = null;
+        let bestD = R;
+        for (const b of run.eb) {
+          if (b.dead) continue;
+          const d = Math.hypot(b.x - p.x, b.y - p.y);
+          if (d < bestD) {
+            bestD = d;
+            best = b;
+          }
+        }
+        if (best) {
+          fl.t = MOD_VALUES.flak.cd[fl.i];
+          run.fx.push({ x1: p.x, y1: p.y - 4, x2: best.x, y2: best.y, life: 0.12, color: '#ffe08a' });
+          if (best.kind === 'bomb') run.defuseBomb(best);
+          else {
+            best.dead = true;
+            run.explode(best.x, best.y, '#ffe08a', 5, 30);
+          }
+          Audio8.play('flak');
+        }
+      }
+    }
+
+    // Sammeldrohne: fliegt zu Münzen und Powerups
+    const co = m.collector;
+    if (co) {
+      const V = MOD_VALUES.collector;
+      let target = null;
+      if (alive) {
+        let bestD = V.radius[co.i];
+        for (const d of run.drops) {
+          if (d.dead || d.y < 0) continue;
+          const dist = Math.hypot(d.x - p.x, d.y - p.y);
+          if (dist < bestD && Math.hypot(d.x - p.x, d.y - p.y) > 10) {
+            bestD = dist;
+            target = d;
+          }
+        }
+      }
+      const tx = target ? target.x : p.x - 14;
+      const ty = target ? target.y : p.y + 2 + Math.sin(run.time * 3) * 2;
+      const dx = tx - co.x;
+      const dy = ty - co.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const sp = (target ? V.speed[co.i] : Math.max(60, dist * 4)) * dt;
+      if (dist <= sp) {
+        co.x = tx;
+        co.y = ty;
+      } else {
+        co.x += (dx / dist) * sp;
+        co.y += (dy / dist) * sp;
+      }
+      // eingesammelt wird alles, was die Drohne berührt
+      if (alive) {
+        for (const d of run.drops) {
+          if (!d.dead && Math.abs(d.x - co.x) < 6 && Math.abs(d.y - co.y) < 6) run.collectDrop(d);
+        }
+      }
+    }
+
+    // Reparaturdrohne: folgt dem Schiff, bis sie gebraucht wird
+    const rp = m.repair;
+    if (rp) {
+      if (rp.ready) {
+        const tx = p.x + 14;
+        const ty = p.y + 3 + Math.sin(run.time * 2.6) * 2;
+        rp.x += (tx - rp.x) * Math.min(1, dt * 6);
+        rp.y += (ty - rp.y) * Math.min(1, dt * 6);
+      } else if (rp.anim > 0) {
+        rp.anim -= dt;
+        rp.x += (p.x - rp.x) * Math.min(1, dt * 8);
+        rp.y += (p.y - rp.y) * Math.min(1, dt * 8);
+        if (Math.random() < 0.6) run.parts.push({ x: p.x + rand(-7, 7), y: p.y + rand(-6, 6), vx: 0, vy: -20, life: 0.4, max: 0.4, color: '#4cff7a', size: 1 });
+      }
+    }
+
+    // Schildgenerator: lädt regelmäßig eine Schildladung auf
+    const sg = m.shieldgen;
+    if (sg && alive) {
+      const period = MOD_VALUES.shieldgen.period[sg.i];
+      if (p.shield >= MOD_VALUES.shieldgen.cap[sg.i]) sg.t = 0;
+      else {
+        sg.t += dt;
+        if (sg.t >= period) {
+          sg.t = 0;
+          p.shield++;
+          run.floaters.push({ x: p.x, y: p.y - 12, text: 'SCHILD', color: COL.cyan, life: 0.8 });
+          Audio8.play('shield');
+        }
+      }
+    }
+
+    // Raketenwerfer: zielsuchende Rakete mit hohem Schaden
+    const rk = m.rockets;
+    if (rk && alive) {
+      rk.t -= dt;
+      if (rk.t <= 0 && fighting && nearest(run, p.x, p.y)) {
+        rk.t = MOD_VALUES.rockets.cd[rk.i];
+        rk.side *= -1;
+        run.addBullet(p.x + rk.side * 5, p.y - 2, rk.side * 40, -110, { dmg: 3, w: 2, h: 4, color: '#ff4d5e', homing: true, turn: 4, life: 4, trail: '#ffd23f' });
+        Audio8.play('rocket');
+      }
+    }
+
+    // Orbit-Drohne: blockt Geschosse, rammt Gegner
+    const ob = m.orbiter;
+    if (ob) {
+      const V = MOD_VALUES.orbiter;
+      ob.t += dt * V.speed[ob.i];
+      ob.pos = [];
+      const n = V.count[ob.i];
+      for (let k = 0; k < n; k++) {
+        const a = ob.t + (k * Math.PI * 2) / n;
+        ob.pos.push({ x: p.x + Math.cos(a) * 17, y: p.y + Math.sin(a) * 13 });
+      }
+      if (alive) {
+        ob.pos.forEach((o, k) => {
+          ob.hit[k] = Math.max(0, ob.hit[k] - dt);
+          for (const b of run.eb) {
+            if (!b.dead && Math.abs(b.x - o.x) < 3 + b.r && Math.abs(b.y - o.y) < 3 + b.r) {
+              if (b.kind === 'bomb') run.defuseBomb(b);
+              else {
+                b.dead = true;
+                run.explode(b.x, b.y, COL.cyan, 4, 25);
+              }
+            }
+          }
+          if (ob.hit[k] > 0) return;
+          for (const e of run.enemies) {
+            if (e.dead || e.cloaked) continue;
+            if (o.x > e.x - 2 && o.x < e.x + e.w + 2 && o.y > e.y - 2 && o.y < e.y + e.h + 2) {
+              run.damageEnemy(e, 1, false);
+              ob.hit[k] = 0.5;
+              break;
+            }
+          }
+        });
+      }
+    }
+  }
+
+  // Wird aufgerufen, wenn das letzte Leben verloren geht. true = gerettet.
+  function onDeath(run) {
+    const rp = run.mods && run.mods.repair;
+    if (!rp || !rp.ready) return false;
+    const p = run.p;
+    rp.ready = false;
+    rp.anim = 1.2;
+    p.lives = MOD_VALUES.repair.lives[rp.i];
+    p.shield = Math.max(p.shield, MOD_VALUES.repair.shield[rp.i]);
+    p.inv = 3;
+    run.flash = 0.4;
+    run.eb.length = 0;
+    run.showBanner('REPARATURDROHNE!', 'DEIN SCHIFF WURDE GERETTET', COL.good, 2.2);
+    Audio8.play('repair');
+    return true;
+  }
+
+  function drawDrone(ctx, id, x, y) {
+    const spr = Sprites.drone(id);
+    ctx.drawImage(spr.img, Math.round(x - spr.w / 2), Math.round(y - spr.h / 2));
+  }
+
+  function draw(run, ctx) {
+    const m = run.mods;
+    if (!m || run.phase === 'dead') return;
+    const p = run.p;
+    // kleine Geschützkuppeln an den Flügeln
+    if (m.autocannon || m.rockets) {
+      ctx.fillStyle = m.rockets ? '#ff4d5e' : '#ffd23f';
+      ctx.fillRect(Math.round(p.x) - 8, Math.round(p.y) - 1, 2, 2);
+      ctx.fillRect(Math.round(p.x) + 6, Math.round(p.y) - 1, 2, 2);
+    }
+    if (m.flak) {
+      ctx.fillStyle = '#ffe08a';
+      ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) + 3, 2, 1);
+    }
+    if (m.collector) drawDrone(ctx, 'collector', m.collector.x, m.collector.y);
+    if (m.repair && (m.repair.ready || m.repair.anim > 0)) {
+      if (m.repair.ready || Math.floor(m.repair.anim * 16) % 2) drawDrone(ctx, 'repair', m.repair.x, m.repair.y);
+    }
+    if (m.orbiter && m.orbiter.pos) for (const o of m.orbiter.pos) drawDrone(ctx, 'orbiter', o.x, o.y);
+  }
+
+  // Anzeigen unten links neben Leben und Schild
+  function drawHud(run, ctx, x) {
+    const m = run.mods;
+    if (!m) return;
+    if (m.repair) {
+      Font.draw(ctx, '+', x, H - 10, m.repair.ready ? COL.good : COL.faint);
+      x += 8;
+    }
+    if (m.shieldgen && run.p.shield < MOD_VALUES.shieldgen.cap[m.shieldgen.i]) {
+      const f = m.shieldgen.t / MOD_VALUES.shieldgen.period[m.shieldgen.i];
+      ctx.fillStyle = COL.faint;
+      ctx.fillRect(x, H - 6, 16, 2);
+      ctx.fillStyle = COL.cyan;
+      ctx.fillRect(x, H - 6, Math.round(16 * f), 2);
+    }
+  }
+
+  return { init, update, draw, drawHud, onDeath, has };
+})();
+</script>
+<script>
 // ---- js/screens.js ----
 'use strict';
-// Menüs und Bildschirme: Hauptmenü, Werkstatt, Hangar, Optionen, Anleitung, Pause, Ergebnis.
+// Menüs und Bildschirme: Hauptmenü, Sternenkarte, Basis mit Hangar, Labor und
+// Handelsposten, Optionen, Anleitung, Pause, Ergebnis und Sektor-Abschluss.
+const MENU_STATES = ['menu', 'map', 'base', 'hangar', 'lab', 'trader', 'options', 'help'];
+
 const App = {
   state: 'menu',
   run: null,
@@ -2535,6 +3922,10 @@ const App = {
   confirmReset: false,
   bought: null, // { id, t } – kurzer Kauf-Effekt
   updateReady: false, // eine neue Version liegt im Offline-Speicher bereit
+  mapSel: 0,
+  baseSel: 0,
+  hangarTab: 0,
+  lastSector: 1,
   applyUpdate() {
     location.reload();
   },
@@ -2543,17 +3934,26 @@ const App = {
     this.state = state;
     this.confirmReset = false;
     UI.reset();
-    if (state === 'hangar') UI.focus = Math.max(0, SHIPS.findIndex((s) => s.id === Save.data.ship));
-    if (state === 'pause') Audio8.stopMusic();
+    if (state === 'map') {
+      this.mapSel = Math.min(progress(), SECTORS.length);
+      UI.focus = this.mapSel;
+    }
+    if (state === 'base') UI.focus = this.baseSel;
     if (state === 'play' && this.run) Audio8.playMusic(this.run.boss && !this.run.boss.dying ? 'boss' : 'game');
-    if (state === 'menu' || state === 'results') Audio8.stopMusic();
+    else Audio8.stopMusic();
+    if (MENU_STATES.includes(state)) Backdrop.set('menu');
   },
 
-  startRun() {
-    this.run = new Run();
+  startRun(sector) {
+    this.lastSector = sector;
+    this.run = new Run(sector);
     this.go('play');
   },
 };
+
+function baseUnlocked() {
+  return progress() >= 1;
+}
 
 function header(ctx, title) {
   Font.draw(ctx, title, 12, 9, COL.accent, { scale: 2, shadow: COL.shadow });
@@ -2566,39 +3966,99 @@ function backPressed() {
   return Input.wasPressed('Escape', 'Backspace');
 }
 
-// Untere Leiste mit "Zurück" und "Starten"
-function bottomButtons(ctx) {
-  if (UI.button(ctx, 'ZURÜCK', 12, H - 26, 110, 17)) App.go('menu');
-  if (UI.button(ctx, 'STARTEN →', W - 122, H - 26, 110, 17, { color: COL.good })) App.startRun();
+// Untere Leiste mit "Zurück" und "Einsatz"
+function bottomButtons(ctx, back = 'menu') {
+  if (UI.button(ctx, 'ZURÜCK', 12, H - 26, 110, 17)) App.go(back);
+  if (UI.button(ctx, 'EINSATZ →', W - 122, H - 26, 110, 17, { color: COL.good })) App.go('map');
+}
+
+// Farbe abdunkeln (für Planeten-Schattierung)
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.round(((n >> 16) & 255) * f);
+  const g = Math.round(((n >> 8) & 255) * f);
+  const b = Math.round((n & 255) * f);
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+}
+
+// Pixel-Planet mit Licht von oben links
+function planet(ctx, cx, cy, r, color) {
+  const dark = shade(color, 0.45);
+  for (let y = -r; y <= r; y++) {
+    for (let x = -r; x <= r; x++) {
+      if (x * x + y * y > r * r + r * 0.6) continue;
+      const lit = (x + r * 0.3) * (x + r * 0.3) + (y + r * 0.3) * (y + r * 0.3) <= r * r * 0.8;
+      ctx.fillStyle = lit ? color : dark;
+      ctx.fillRect(cx + x, cy + y, 1, 1);
+    }
+  }
+}
+
+function corners(ctx, x, y, w, h, color) {
+  ctx.fillStyle = color;
+  for (const [cx, cy, dx, dy] of [
+    [x, y, 1, 1],
+    [x + w - 1, y, -1, 1],
+    [x, y + h - 1, 1, -1],
+    [x + w - 1, y + h - 1, -1, -1],
+  ]) {
+    ctx.fillRect(Math.min(cx, cx + dx * 3), cy, 4, 1);
+    ctx.fillRect(cx, Math.min(cy, cy + dy * 3), 1, 4);
+  }
+}
+
+function statBars(ctx, ship, x, y, w) {
+  const volley = { single: 1, twin: 2, spread: 3, lance: 2, homing: 2.2, nova: 5 }[ship.pattern];
+  const power = (volley * ship.dmg * (1 + ship.pierce * 0.5)) / ship.delay;
+  const bars = [
+    ['LEBEN', ship.lives / 5, String(ship.lives)],
+    ['TEMPO', ship.speed / 130, String(ship.speed)],
+    ['FEUERKRAFT', power / 15, power.toFixed(1)],
+  ];
+  bars.forEach(([label, v, txt], i) => {
+    const yy = y + i * 15;
+    Font.draw(ctx, label, x, yy, COL.dim);
+    ctx.fillStyle = COL.faint;
+    ctx.fillRect(x, yy + 9, w, 3);
+    ctx.fillStyle = COL.cyan;
+    ctx.fillRect(x, yy + 9, Math.round(w * Math.min(1, v)), 3);
+    Font.draw(ctx, txt, x + w, yy, COL.ui, { align: 'right' });
+  });
+}
+
+function wrapLines(ctx, text, x, y, chars, color, lh = 9) {
+  const lines = Font.wrap(text, chars);
+  lines.forEach((l, i) => Font.draw(ctx, l, x, y + i * lh, color));
+  return lines.length;
 }
 
 const Screens = {
   // ------------------------------------------------------------ Hauptmenü
   menu(ctx) {
     const t = App.time;
-    Font.draw(ctx, 'STERNENWACHT', W / 2, 22, COL.accent, { align: 'center', scale: 3, shadow: '#7a3cff' });
-    Font.draw(ctx, 'VERTEIDIGE DEN SEKTOR - WELLE UM WELLE', W / 2, 50, COL.dim, { align: 'center' });
+    Font.draw(ctx, 'STERNENWACHT', W / 2, 18, COL.accent, { align: 'center', scale: 3, shadow: '#7a3cff' });
+    Font.draw(ctx, 'SICHERE DIE FÜNF GRENZSEKTOREN', W / 2, 46, COL.dim, { align: 'center' });
 
-    // Gegner-Parade
-    const types = ['drone', 'brute', 'gunner', 'diver', 'elite'];
+    // Gegner-Parade mit den Spezialeinheiten
+    const types = ['drone', 'splitter', 'cloaker', 'shieldbearer', 'bomber', 'phaser'];
     types.forEach((type, i) => {
       const spr = Sprites.enemy(type, Math.floor(t * 2 + i) % 2);
-      const x = W / 2 - 100 + i * 46;
-      const y = 64 + Math.round(Math.sin(t * 2 + i) * 2);
+      const x = W / 2 - 120 + i * 44;
+      const y = 60 + Math.round(Math.sin(t * 2 + i) * 2);
       ctx.drawImage(spr.img, x, y, spr.w * 2, spr.h * 2);
     });
 
     UI.begin();
-    const bx = W / 2 - 75;
+    const bx = W / 2 - 80;
+    const unlocked = baseUnlocked();
     const items = [
-      ['SPIELEN', () => App.startRun(), COL.good],
-      ['WERKSTATT  (UPGRADES)', () => App.go('shop')],
-      ['HANGAR  (SCHIFFE)', () => App.go('hangar')],
-      ['OPTIONEN', () => App.go('options')],
-      ['ANLEITUNG', () => App.go('help')],
+      ['EINSATZ', () => App.go('map'), { color: COL.good }],
+      [unlocked ? 'BASIS' : 'BASIS  (AB SEKTOR 1)', () => App.go('base'), { disabled: !unlocked }],
+      ['OPTIONEN', () => App.go('options'), {}],
+      ['ANLEITUNG', () => App.go('help'), {}],
     ];
-    items.forEach(([label, fn, color], i) => {
-      if (UI.button(ctx, label, bx, 92 + i * 20, 150, 17, { color })) fn();
+    items.forEach(([label, fn, opts], i) => {
+      if (UI.button(ctx, label, bx, 88 + i * 20, 160, 17, opts)) fn();
     });
     if (App.updateReady && UI.button(ctx, 'UPDATE BEREIT - NEU STARTEN', W / 2 - 95, H - 25, 190, 17, { color: COL.good })) {
       App.applyUpdate();
@@ -2606,12 +4066,17 @@ const Screens = {
     UI.end();
 
     const d = Save.data;
-    Font.draw(ctx, 'KONTO: ' + d.credits + ' ¤', W / 2, 198, COL.accent, { align: 'center' });
-    Font.draw(ctx, 'REKORD: WELLE ' + d.best.wave + '   ' + d.best.score + ' PUNKTE', W / 2, 209, COL.ui, { align: 'center' });
+    const prog = progress();
+    Font.draw(ctx, 'KONTO: ' + d.credits + ' ¤', W / 2, 176, COL.accent, { align: 'center' });
+    let line = 'SEKTOREN GESICHERT: ' + prog + '/5';
+    if (prog >= 5) line += '   TIEFRAUM: WELLE ' + d.best.wave;
+    Font.draw(ctx, line, W / 2, 187, COL.ui, { align: 'center' });
+    const stock = mineStock();
+    if (stock > 0) Font.draw(ctx, 'ERZMINE: ' + stock + ' ¤ ZUM EINSAMMELN', W / 2, 198, COL.good, { align: 'center' });
 
     const ship = SHIP_BY_ID[d.ship] || SHIPS[0];
     const spr = Sprites.ship(ship.id, ship.colors);
-    const sy = 228 + Math.round(Math.sin(t * 3) * 2);
+    const sy = 214 + Math.round(Math.sin(t * 3) * 2);
     ctx.drawImage(spr.img, W / 2 - spr.w, sy, spr.w * 2, spr.h * 2);
     Font.draw(ctx, ship.name, W / 2, sy + spr.h * 2 + 4, COL.dim, { align: 'center' });
     if (!App.updateReady) {
@@ -2621,96 +4086,316 @@ const Screens = {
     Font.draw(ctx, 'V' + GAME_VERSION, W - 4, H - 10, COL.faint, { align: 'right' });
   },
 
-  // ------------------------------------------------------------ Werkstatt
-  shop(ctx) {
-    header(ctx, 'WERKSTATT');
+  // ------------------------------------------------------------ Sternenkarte
+  map(ctx) {
+    header(ctx, 'STERNENKARTE');
     if (backPressed()) return App.go('menu');
+    const prog = progress();
+    const pos = (i) => ({ x: 42 + i * 60, y: i % 2 ? 90 : 60 });
+    // Route
+    for (let i = 0; i < 5; i++) {
+      const a = pos(i);
+      const b = pos(i + 1);
+      ctx.fillStyle = i < prog ? '#4c9a6a' : COL.faint;
+      for (let k = 2; k < 18; k += 2) {
+        const f = k / 20;
+        ctx.fillRect(Math.round(a.x + (b.x - a.x) * f), Math.round(a.y + (b.y - a.y) * f), 2, 1);
+      }
+    }
     UI.begin();
-    const d = Save.data;
-    const rowH = 19;
-    UPGRADES.forEach((up, i) => {
-      const lvl = upgradeLevel(up.id);
-      const cost = upgradeCost(up, lvl);
-      const maxed = lvl >= up.max;
-      const afford = d.credits >= cost;
-      const y = 33 + i * rowH;
-      const flash = App.bought && App.bought.id === up.id && App.time - App.bought.t < 0.4;
-      const hit = UI.button(ctx, up.name, 12, y, W - 24, rowH - 2, {
+    const prevSel = App.mapSel;
+    for (let i = 0; i <= SECTORS.length; i++) {
+      const { x, y } = pos(i);
+      const unlocked = i <= prog;
+      const secured = i < prog && i < SECTORS.length;
+      const hit = UI.button(ctx, '', x - 16, y - 15, 32, 36, {
+        bare: true,
         silent: true,
-        draw(c, x, yy, w, h, focused) {
-          const ty = yy + 5;
-          Font.draw(c, up.name, x + 12, ty, flash ? COL.good : focused ? COL.accent : COL.ui);
-          for (let k = 0; k < up.max; k++) {
-            c.fillStyle = k < lvl ? COL.good : COL.faint;
-            c.fillRect(x + 112 + k * 8, yy + 5, 6, 7);
-          }
-          const label = maxed ? 'MAX' : cost + ' ¤';
-          Font.draw(c, label, x + w - 8, ty, maxed ? COL.good : afford ? COL.accent : COL.bad, { align: 'right' });
-        },
+        disabled: !unlocked,
+        draw: (c, bx, by, bw, bh, focused) => drawMapNode(c, i, x, y, unlocked, secured, focused || App.mapSel === i),
       });
       if (hit) {
-        if (!maxed && afford) {
-          d.credits -= cost;
-          d.upgrades[up.id] = lvl + 1;
-          Save.save();
-          App.bought = { id: up.id, t: App.time };
-          Audio8.play('buy');
-        } else {
-          Audio8.play('deny');
+        if (!Input.pointer.clicked || prevSel === i) {
+          Audio8.play('select');
+          return App.startRun(i + 1);
         }
+        App.mapSel = i;
+        UI.focus = i;
+        Audio8.play('move');
       }
-    });
-    bottomButtons(ctx);
+    }
+    if (UI.focus <= SECTORS.length) App.mapSel = UI.focus;
+    if (UI.button(ctx, 'ZURÜCK', 12, H - 26, 110, 17)) App.go('menu');
+    const sel = App.mapSel;
+    const can = sel <= prog;
+    if (UI.button(ctx, 'STARTEN →', W - 122, H - 26, 110, 17, { color: COL.good, disabled: !can })) return App.startRun(sel + 1);
     UI.end();
 
-    // Beschreibung des ausgewählten Upgrades
-    const up = UPGRADES[UI.focus];
-    UI.panel(ctx, 12, 207, W - 24, 46);
-    if (up) {
-      const lvl = upgradeLevel(up.id);
-      Font.draw(ctx, up.desc, 20, 213, COL.ui);
-      Font.draw(ctx, 'STUFE ' + lvl + '/' + up.max + ':  ' + upgradeEffect(up.id, lvl), 20, 225, COL.dim);
-      if (lvl < up.max) {
-        Font.draw(ctx, 'NÄCHSTE:  ' + upgradeEffect(up.id, lvl + 1), 20, 237, COL.good);
+    // Infotafel
+    const px = 12;
+    const pw = W - 24;
+    UI.panel(ctx, px, 116, pw, 140);
+    if (sel < SECTORS.length) {
+      const s = SECTORS[sel];
+      Font.draw(ctx, 'SEKTOR ' + s.id + ': ' + s.name, px + 10, 122, s.color);
+      const status = sel < prog ? ['GESICHERT ★', COL.good] : can ? ['NEU', COL.accent] : ['GESPERRT', COL.bad];
+      Font.draw(ctx, status[0], px + pw - 10, 122, status[1], { align: 'right' });
+      wrapLines(ctx, s.desc, px + 10, 134, 44, COL.dim);
+      Font.draw(ctx, 'BOSS:', px + 10, 156, COL.dim);
+      Font.draw(ctx, BOSS_NAMES[s.boss], px + 46, 156, COL.bad);
+      Font.draw(ctx, 'SPEZIAL:', px + 10, 167, COL.dim);
+      Font.draw(ctx, ENEMY_TYPES[s.special].name, px + 64, 167, COL.cyan);
+      const bs = Sprites.boss(s.boss, 0, Math.floor(App.time * 3) % 2);
+      ctx.drawImage(bs.img, px + pw - 14 - bs.w, 136);
+      const es = Sprites.enemy(s.special, Math.floor(App.time * 2.5) % 2);
+      ctx.drawImage(es.img, px + pw - 14 - bs.w - es.w - 12, 160);
+      ctx.fillStyle = COL.faint;
+      ctx.fillRect(px + 8, 179, pw - 16, 1);
+      if (sel < prog) {
+        Font.draw(ctx, 'ERNEUT FLIEGEN: +' + 40 * s.id + ' ¤ SEKTORBONUS', px + 10, 185, COL.ui);
+        Font.draw(ctx, 'GUT, UM CREDITS FÜR DEINE BASIS ZU SAMMELN.', px + 10, 196, COL.dim);
+      } else if (can) {
+        Font.draw(ctx, 'BELOHNUNG BEIM SICHERN:', px + 10, 185, COL.accent);
+        Font.draw(ctx, '+' + 150 * s.id + ' ¤', px + pw - 10, 185, COL.accent, { align: 'right' });
+        s.rewards.forEach((r, k) => Font.draw(ctx, '■ ' + r, px + 14, 197 + k * 10, COL.ui));
       } else {
-        Font.draw(ctx, 'VOLL AUSGEBAUT!', 20, 237, COL.good);
+        Font.draw(ctx, 'SICHERE ZUERST SEKTOR ' + sel + '.', px + 10, 185, COL.bad);
       }
     } else {
-      Font.draw(ctx, 'KAUFE DAUERHAFTE VERBESSERUNGEN FÜR ALLE SCHIFFE.', 20, 213, COL.dim);
-      Font.draw(ctx, 'CREDITS VERDIENST DU IN JEDEM EINSATZ.', 20, 225, COL.dim);
+      Font.draw(ctx, 'TIEFRAUM', px + 10, 122, '#b78cff');
+      Font.draw(ctx, can ? 'ENDLOS' : 'GESPERRT', px + pw - 10, 122, can ? COL.accent : COL.bad, { align: 'right' });
+      wrapLines(ctx, 'ENDLOSE WELLEN JENSEITS DER LEERE. ALLE BOSSE UND SPEZIALEINHEITEN KEHREN IMMER STÄRKER ZURÜCK.', px + 10, 134, 58, COL.dim);
+      ctx.fillStyle = COL.faint;
+      ctx.fillRect(px + 8, 179, pw - 16, 1);
+      if (can) {
+        Font.draw(ctx, 'DEIN REKORD: WELLE ' + Save.data.best.wave, px + 10, 185, COL.ui);
+        Font.draw(ctx, 'ALLE 5 WELLEN EIN BOSS. JE LÄNGER, DESTO MEHR CREDITS.', px + 10, 196, COL.dim);
+      } else {
+        Font.draw(ctx, 'SICHERE ZUERST ALLE FÜNF SEKTOREN.', px + 10, 185, COL.bad);
+      }
+    }
+    if (Input.pointer.type !== 'mouse') Font.draw(ctx, 'ZWEIMAL TIPPEN = START', W / 2, H - 21, COL.faint, { align: 'center' });
+  },
+
+  // ------------------------------------------------------------ Basis
+  base(ctx) {
+    header(ctx, 'BASIS KEPLER-4B');
+    if (backPressed()) return App.go('menu');
+    const d = Save.data;
+    const prog = progress();
+    drawBaseScene(ctx);
+
+    UI.begin();
+    const prevSel = App.baseSel;
+    const xs = [46, 118, 192, 266, 338];
+    BUILDINGS.forEach((B, i) => {
+      const lvl = buildingLevel(B.id);
+      const hit = UI.button(ctx, '', xs[i] - 34, 100, 68, 72, {
+        bare: true,
+        silent: true,
+        draw: (c, bx, by, bw, bh, focused) => drawPlot(c, B, xs[i], lvl, prog, focused || App.baseSel === i),
+      });
+      if (hit) {
+        if (!Input.pointer.clicked || prevSel === i) {
+          if (!primaryAction(B, true)) Audio8.play('move');
+        } else {
+          Audio8.play('move');
+        }
+        App.baseSel = i;
+        UI.focus = i;
+      }
+    });
+    if (UI.focus < BUILDINGS.length) App.baseSel = UI.focus;
+    const B = BUILDINGS[App.baseSel];
+    const lvl = buildingLevel(B.id);
+
+    // Aktionen für das gewählte Gebäude
+    const y = H - 26;
+    if (UI.button(ctx, 'ZURÜCK', 12, y, 70, 17)) return App.go('menu');
+    const pa = primaryLabel(B, lvl);
+    if (UI.button(ctx, pa.label, 88, y, 100, 17, { disabled: pa.disabled, color: pa.color })) primaryAction(B, false);
+    const up = upgradeInfo(B, lvl, prog);
+    if (UI.button(ctx, up.label, 194, y, 108, 17, { disabled: !up.ok, color: COL.accent })) {
+      d.credits -= up.cost;
+      if (B.id === 'mine') {
+        if (lvl > 0) d.credits += mineStock();
+        d.mineT = Date.now();
+      }
+      d.buildings[B.id] = lvl + 1;
+      Save.save();
+      App.bought = { id: B.id, t: App.time };
+      Audio8.play('build');
+    }
+    if (UI.button(ctx, 'EINSATZ', W - 76, y, 64, 17, { color: COL.good })) return App.go('map');
+    UI.end();
+
+    // Infotafel
+    const px = 12;
+    const pw = W - 24;
+    UI.panel(ctx, px, 178, pw, 80);
+    Font.draw(ctx, B.name, px + 10, 184, COL.accent);
+    Font.draw(ctx, lvl ? 'STUFE ' + lvl + '/3' : 'NICHT GEBAUT', px + pw - 10, 184, lvl ? COL.ui : COL.dim, { align: 'right' });
+    Font.draw(ctx, B.desc, px + 10, 196, COL.dim);
+    Font.draw(ctx, 'JETZT:', px + 10, 208, COL.dim);
+    Font.draw(ctx, lvl ? B.effects[lvl - 1] : '-', px + 64, 208, COL.ui);
+    if (lvl < 3) {
+      Font.draw(ctx, 'STUFE ' + (lvl + 1) + ':', px + 10, 220, COL.dim);
+      Font.draw(ctx, B.effects[lvl], px + 64, 220, COL.good);
+      Font.draw(ctx, up.note, px + 10, 232, up.noteColor);
+    } else {
+      Font.draw(ctx, 'VOLL AUSGEBAUT!', px + 10, 220, COL.good);
+    }
+    if (B.id === 'mine' && lvl > 0) {
+      Font.draw(ctx, 'LAGER: ' + mineStock() + '/' + MINE_CAP[lvl] + ' ¤   (+' + MINE_RATE[lvl] + ' ¤ PRO STUNDE)', px + 10, 244, COL.accent);
+    } else if (lvl > 0 && pa.open) {
+      Font.draw(ctx, Input.pointer.type === 'mouse' ? 'ENTER ODER KLICK AUF DAS GEBÄUDE: ÖFFNEN' : 'GEBÄUDE ZWEIMAL ANTIPPEN: ÖFFNEN', px + 10, 244, COL.faint);
     }
   },
 
   // ------------------------------------------------------------ Hangar
   hangar(ctx) {
     header(ctx, 'HANGAR');
-    if (backPressed()) return App.go('menu');
+    if (backPressed()) return App.go('base');
     UI.begin();
+    ['UPGRADES', 'AUSRÜSTUNG'].forEach((label, i) => {
+      const active = App.hangarTab === i;
+      const hit = UI.button(ctx, label, 12 + i * 122, 31, 118, 14, {
+        silent: true,
+        draw(c, x, y, w, h, focused) {
+          if (active) {
+            c.fillStyle = COL.accent;
+            c.fillRect(x + 1, y + h - 3, w - 2, 2);
+          }
+          Font.draw(c, label, x + w / 2, y + 4, active ? COL.accent : focused ? COL.ui : COL.dim, { align: 'center' });
+        },
+      });
+      if (hit && !active) {
+        App.hangarTab = i;
+        Audio8.play('select');
+      }
+    });
+    if (App.hangarTab === 0) hangarUpgrades(ctx);
+    else hangarLoadout(ctx);
+  },
+
+  // ------------------------------------------------------------ Labor
+  lab(ctx) {
+    header(ctx, 'LABOR');
+    if (backPressed()) return App.go('base');
     const d = Save.data;
+    const prog = progress();
+    const labLvl = buildingLevel('lab');
+    UI.begin();
+    MODULES.forEach((m, i) => {
+      const lvl = moduleLevel(m.id);
+      const locked = m.sector > prog;
+      const maxed = lvl >= 3;
+      const needLab = !maxed && lvl >= labLvl;
+      const cost = maxed ? 0 : m.costs[lvl];
+      const afford = d.credits >= cost;
+      const y = 33 + i * 19;
+      const flash = App.bought && App.bought.id === m.id && App.time - App.bought.t < 0.4;
+      const hit = UI.button(ctx, m.name, 12, y, W - 24, 17, {
+        silent: true,
+        draw(c, x, yy, w, h, focused) {
+          const ty = yy + 5;
+          Font.draw(c, locked ? '???' : m.name, x + 12, ty, flash ? COL.good : locked ? COL.dim : focused ? COL.accent : COL.ui);
+          for (let k = 0; k < 3; k++) {
+            c.fillStyle = k < lvl ? COL.good : k < labLvl ? COL.faint : '#20203a';
+            c.fillRect(x + 140 + k * 12, yy + 5, 10, 7);
+          }
+          if (lvl && !locked) Font.draw(c, 'MK ' + ['I', 'II', 'III'][lvl - 1], x + 180, ty, COL.good);
+          let label;
+          let col;
+          if (locked) [label, col] = ['AB SEKTOR ' + m.sector, COL.dim];
+          else if (maxed) [label, col] = ['MAX', COL.good];
+          else if (needLab) [label, col] = ['LABOR STUFE ' + (lvl + 1), COL.bad];
+          else [label, col] = [cost + ' ¤', afford ? COL.accent : COL.bad];
+          Font.draw(c, label, x + w - 8, ty, col, { align: 'right' });
+        },
+      });
+      if (hit) {
+        if (!locked && !maxed && !needLab && afford) {
+          d.credits -= cost;
+          d.modules[m.id] = lvl + 1;
+          let note = '';
+          if (lvl === 0) note = equipIfFree(m.id) ? 'AUF DEIN SCHIFF MONTIERT!' : '';
+          Save.save();
+          App.bought = { id: m.id, t: App.time, note };
+          Audio8.play('buy');
+        } else {
+          Audio8.play('deny');
+        }
+      }
+    });
+    bottomButtons(ctx, 'base');
+    UI.end();
+
+    const m = MODULES[UI.focus];
+    UI.panel(ctx, 12, 170, W - 24, 86);
+    if (m && m.sector <= prog) {
+      const lvl = moduleLevel(m.id);
+      Font.draw(ctx, m.name, 22, 176, COL.accent);
+      Font.draw(ctx, lvl ? 'MK ' + ['I', 'II', 'III'][lvl - 1] : 'NICHT GEBAUT', W - 22, 176, lvl ? COL.good : COL.dim, { align: 'right' });
+      wrapLines(ctx, m.desc, 22, 188, 56, COL.ui);
+      m.mk.forEach((txt, k) => {
+        const col = k < lvl ? COL.good : k === lvl ? COL.accent : COL.dim;
+        Font.draw(ctx, 'MK ' + ['I', 'II', 'III'][k] + ':', 22, 208 + k * 10, col);
+        Font.draw(ctx, txt, 70, 208 + k * 10, col);
+      });
+      const note = App.bought && App.bought.id === m.id && App.time - App.bought.t < 2.5 ? App.bought.note : '';
+      Font.draw(ctx, note || 'AUSRÜSTEN: IM HANGAR UNTER AUSRÜSTUNG.', 22, 243, note ? COL.good : COL.faint);
+    } else if (m) {
+      Font.draw(ctx, 'UNBEKANNTE TECHNOLOGIE', 22, 176, COL.dim);
+      Font.draw(ctx, 'WIRD MIT SEKTOR ' + m.sector + ' FREIGESCHALTET.', 22, 188, COL.dim);
+    } else {
+      Font.draw(ctx, 'HIER BAUST UND VERBESSERST DU MODULE (MK I BIS III).', 22, 176, COL.dim);
+      Font.draw(ctx, 'DIE LABORSTUFE BESTIMMT DIE HÖCHSTE MODULSTUFE.', 22, 188, COL.dim);
+    }
+  },
+
+  // ------------------------------------------------------------ Handelsposten
+  trader(ctx) {
+    header(ctx, 'HANDELSPOSTEN');
+    if (backPressed()) return App.go('base');
+    const d = Save.data;
+    const tlvl = buildingLevel('trader');
+
+    // Händler Vex
+    UI.panel(ctx, 12, 31, W - 24, 38);
+    const tr = Sprites.trader();
+    const bob = Math.floor(App.time * 2) % 2;
+    ctx.drawImage(tr.img, 20, 36 + bob, tr.w * 2, tr.h * 2 - bob);
+    const quotes = [
+      ['VEX: DANKE NOCH MAL FÜRS BEFREIEN, PILOT!', 'FÜR DICH BESORGE ICH JEDES SCHIFF - GEGEN CREDITS.'],
+      ['VEX: GUTE SCHIFFE SIND SELTEN HIER DRAUSSEN.', tlvl < 3 ? 'BAU MEINEN POSTEN AUS, DANN WIRD DIE WARE BESSER.' : 'MEHR ALS DEN PHÖNIX KANN NIEMAND BESORGEN.'],
+    ];
+    const q = quotes[Math.floor(App.time / 6) % 2];
+    Font.draw(ctx, q[0], 60, 40, COL.good);
+    Font.draw(ctx, q[1], 60, 52, COL.ui);
+
+    UI.begin();
     SHIPS.forEach((ship, i) => {
       const owned = d.ships.includes(ship.id);
       const active = d.ship === ship.id;
+      const locked = !owned && ship.trader > tlvl;
       const afford = d.credits >= ship.cost;
-      const y = 33 + i * 29;
-      const hit = UI.button(ctx, ship.name, 12, y, 176, 26, {
+      const y = 74 + i * 30;
+      const hit = UI.button(ctx, ship.name, 12, y, 178, 28, {
         silent: true,
         draw(c, x, yy, w, h, focused) {
           const spr = Sprites.ship(ship.id, ship.colors);
+          if (locked) c.globalAlpha = 0.35;
           c.drawImage(spr.img, x + 14, yy + Math.floor((h - spr.h) / 2));
-          Font.draw(c, ship.name, x + 34, yy + 6, focused ? COL.accent : COL.ui);
+          c.globalAlpha = 1;
+          Font.draw(c, locked ? '???' : ship.name, x + 34, yy + 6, focused ? COL.accent : locked ? COL.dim : COL.ui);
           let status;
           let col;
-          if (active) {
-            status = 'AKTIV';
-            col = COL.good;
-          } else if (owned) {
-            status = 'WÄHLEN';
-            col = COL.cyan;
-          } else {
-            status = ship.cost + ' ¤';
-            col = afford ? COL.accent : COL.bad;
-          }
-          Font.draw(c, status, x + 34, yy + 15, col);
+          if (active) [status, col] = ['IM EINSATZ', COL.good];
+          else if (owned) [status, col] = ['IM BESITZ', COL.cyan];
+          else if (locked) [status, col] = ['HANDELSPOSTEN STUFE ' + ship.trader, COL.dim];
+          else [status, col] = [ship.cost + ' ¤', afford ? COL.accent : COL.bad];
+          Font.draw(c, status, x + 34, yy + 16, col);
         },
       });
       if (hit) {
@@ -2718,7 +4403,7 @@ const Screens = {
           d.ship = ship.id;
           Save.save();
           Audio8.play('select');
-        } else if (afford) {
+        } else if (!locked && afford) {
           d.credits -= ship.cost;
           d.ships.push(ship.id);
           d.ship = ship.id;
@@ -2730,54 +4415,35 @@ const Screens = {
         }
       }
     });
-    bottomButtons(ctx);
+    if (UI.button(ctx, 'ZURÜCK', W - 122, H - 26, 110, 17)) App.go('base');
     UI.end();
 
     // Detailansicht
     const ship = SHIPS[UI.focus] || SHIP_BY_ID[d.ship];
+    const locked = !d.ships.includes(ship.id) && ship.trader > tlvl;
     const px = 196;
     const pw = W - 12 - px;
-    UI.panel(ctx, px, 33, pw, 200);
+    UI.panel(ctx, px, 74, pw, 182);
     const spr = Sprites.ship(ship.id, ship.colors);
-    const bob = Math.round(Math.sin(App.time * 3) * 2);
-    ctx.drawImage(spr.img, px + pw / 2 - (spr.w * 3) / 2, 42 + bob, spr.w * 3, spr.h * 3);
-    Font.draw(ctx, ship.name, px + pw / 2, 78, COL.accent, { align: 'center', scale: 2 });
-    const lines = Font.wrap(ship.desc, 26);
-    lines.forEach((l, i) => Font.draw(ctx, l, px + 10, 98 + i * 9, COL.ui));
-
-    const volley = { single: 1, twin: 2, spread: 3, lance: 2, homing: 2.2, nova: 5 }[ship.pattern];
-    const power = (volley * ship.dmg * (1 + ship.pierce * 0.5)) / ship.delay;
-    const bars = [
-      ['LEBEN', ship.lives / 5, String(ship.lives)],
-      ['TEMPO', ship.speed / 130, String(ship.speed)],
-      ['FEUERKRAFT', power / 15, power.toFixed(1)],
-    ];
-    bars.forEach(([label, v, txt], i) => {
-      const y = 140 + i * 16;
-      Font.draw(ctx, label, px + 10, y, COL.dim);
-      ctx.fillStyle = COL.faint;
-      ctx.fillRect(px + 10, y + 9, pw - 20, 3);
-      ctx.fillStyle = COL.cyan;
-      ctx.fillRect(px + 10, y + 9, Math.round((pw - 20) * Math.min(1, v)), 3);
-      Font.draw(ctx, txt, px + pw - 10, y, COL.ui, { align: 'right' });
-    });
-    const owned = d.ships.includes(ship.id);
+    const sb = Math.round(Math.sin(App.time * 3) * 2);
+    if (locked) ctx.globalAlpha = 0.35;
+    ctx.drawImage(spr.img, px + 12, 82 + sb, spr.w * 2, spr.h * 2);
+    ctx.globalAlpha = 1;
+    Font.draw(ctx, locked ? '???' : ship.name, px + 46, 84, COL.accent, { scale: 2 });
+    Font.draw(ctx, 'MODULPLÄTZE: ' + shipSlots(ship), px + 46, 100, COL.dim);
+    if (locked) {
+      wrapLines(ctx, 'VEX KANN DIESES SCHIFF ERST MIT HANDELSPOSTEN STUFE ' + ship.trader + ' BESORGEN.', px + 10, 118, 27, COL.dim);
+      return;
+    }
+    wrapLines(ctx, ship.desc, px + 10, 116, 27, COL.ui);
+    statBars(ctx, ship, px + 10, 162, pw - 20);
     let note;
     let col;
-    if (d.ship === ship.id) {
-      note = 'IM EINSATZ';
-      col = COL.good;
-    } else if (owned) {
-      note = 'ENTER: AUSWÄHLEN';
-      col = COL.cyan;
-    } else if (d.credits >= ship.cost) {
-      note = 'ENTER: KAUFEN (' + ship.cost + ' ¤)';
-      col = COL.accent;
-    } else {
-      note = 'NOCH ' + (ship.cost - d.credits) + ' ¤ NÖTIG';
-      col = COL.bad;
-    }
-    Font.draw(ctx, note, px + pw / 2, 216, col, { align: 'center' });
+    if (d.ship === ship.id) [note, col] = ['IM EINSATZ', COL.good];
+    else if (d.ships.includes(ship.id)) [note, col] = ['ENTER: AUSWÄHLEN', COL.cyan];
+    else if (d.credits >= ship.cost) [note, col] = ['ENTER: KAUFEN (' + ship.cost + ' ¤)', COL.accent];
+    else [note, col] = ['NOCH ' + (ship.cost - d.credits) + ' ¤ NÖTIG', COL.bad];
+    Font.draw(ctx, note, px + pw / 2, 242, col, { align: 'center' });
   },
 
   // ------------------------------------------------------------ Optionen
@@ -2827,22 +4493,24 @@ const Screens = {
         App.confirmReset = true;
       }
     }
-    if (UI.button(ctx, 'ZURÜCK', bx, H - 30, bw, 18)) App.go('menu');
+    if (UI.button(ctx, 'ZURÜCK', bx, H - 26, bw, 17)) App.go('menu');
     UI.end();
 
     const s = Save.data.stats;
-    UI.panel(ctx, bx, 164, bw, 70);
-    Font.draw(ctx, 'STATISTIK', bx + 10, 169, COL.accent);
+    UI.panel(ctx, bx, 162, bw, 92);
+    Font.draw(ctx, 'STATISTIK', bx + 10, 167, COL.accent);
     const rows = [
+      ['SEKTOREN GESICHERT', progress() + '/5'],
       ['EINSÄTZE', s.runs],
       ['BESIEGTE GEGNER', s.kills],
       ['BESIEGTE BOSSE', s.bosses],
       ['VERDIENTE CREDITS', s.earned + ' ¤'],
-      ['BESTE WELLE', Save.data.best.wave],
+      ['TIEFRAUM-REKORD', 'WELLE ' + Save.data.best.wave],
+      ['BESTE PUNKTZAHL', Save.data.best.score],
     ];
     rows.forEach(([k, v], i) => {
-      Font.draw(ctx, k, bx + 10, 181 + i * 10, COL.dim);
-      Font.draw(ctx, String(v), bx + bw - 10, 181 + i * 10, COL.ui, { align: 'right' });
+      Font.draw(ctx, k, bx + 10, 179 + i * 10, COL.dim);
+      Font.draw(ctx, String(v), bx + bw - 10, 179 + i * 10, COL.ui, { align: 'right' });
     });
   },
 
@@ -2859,21 +4527,22 @@ const Screens = {
       ['TOUCH: FINGER AUFLEGEN UND WISCHEN = FLIEGEN + FEUERN', COL.ui],
       ['', COL.ui],
       ['ZIEL', COL.accent],
-      ['ÜBERLEBE SO VIELE WELLEN WIE MÖGLICH. JEDE 5. WELLE', COL.ui],
-      ['KOMMT EIN BOSS. SAMMLE DIE MÜNZEN ¤ DER GEGNER EIN!', COL.ui],
-      ['JE LÄNGER DU DURCHHÄLTST, DESTO MEHR CREDITS GIBT ES.', COL.ui],
-      ['IN DER WERKSTATT UND IM HANGAR KAUFST DU DAMIT', COL.ui],
-      ['DAUERHAFTE UPGRADES UND NEUE SCHIFFE.', COL.ui],
+      ['SICHERE DIE 5 SEKTOREN: JE 4 WELLEN UND EIN BOSS. JEDER', COL.ui],
+      ['SEKTOR HAT SEINE EIGENE SPEZIALEINHEIT. MIT DEN CREDITS', COL.ui],
+      ['BAUST DU AUF KEPLER-4B DEINE BASIS: HANGAR (UPGRADES UND', COL.ui],
+      ['MODULE), ERZMINE, LABOR, HANDELSPOSTEN UND SCHILDTURM.', COL.ui],
+      ['MODULE WIE AUTO-KANONE, FLAK ODER REPARATURDROHNE', COL.ui],
+      ['RÜSTEST DU IM HANGAR AUF DEIN SCHIFF.', COL.ui],
     ];
-    lines.forEach(([l, c], i) => Font.draw(ctx, l, 16, 36 + i * 10, c));
+    lines.forEach(([l, c], i) => Font.draw(ctx, l, 16, 33 + i * 10, c));
 
-    Font.draw(ctx, 'POWERUPS', 16, 168, COL.accent);
+    Font.draw(ctx, 'POWERUPS', 16, 178, COL.accent);
     const keys = Object.keys(POWERUPS);
     keys.forEach((k, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
       const x = 22 + col * 180;
-      const y = 184 + row * 14;
+      const y = 191 + row * 14;
       drawCapsule(ctx, x, y + 3, k, App.time);
       Font.draw(ctx, POWERUPS[k].name, x + 10, y, COL.ui);
     });
@@ -2904,11 +4573,15 @@ const Screens = {
   // ------------------------------------------------------------ Ergebnis
   results(ctx) {
     const s = App.summary;
-    Font.draw(ctx, 'EINSATZ BEENDET', W / 2, 16, COL.bad, { align: 'center', scale: 2, shadow: COL.shadow });
-    UI.panel(ctx, 72, 40, W - 144, 150);
+    const title = s.endless ? 'EINSATZ BEENDET' : 'EINSATZ GESCHEITERT';
+    Font.draw(ctx, title, W / 2, 12, COL.bad, { align: 'center', scale: 2, shadow: COL.shadow });
+    const where = s.endless ? 'TIEFRAUM' : 'SEKTOR ' + s.sector + ': ' + SECTORS[s.sector - 1].name;
+    Font.draw(ctx, where, W / 2, 30, COL.dim, { align: 'center' });
+    UI.panel(ctx, 72, 42, W - 144, 148);
+    const waveTxt = s.endless ? String(s.stage) : s.stage + '/5';
     const rows = [
       ['SCHIFF', s.ship, COL.ui],
-      ['ERREICHTE WELLE', s.wave + (s.bestWave ? '  NEU!' : ''), s.bestWave ? COL.good : COL.ui],
+      ['ERREICHTE WELLE', waveTxt + (s.bestWave ? '  NEU!' : ''), s.bestWave ? COL.good : COL.ui],
       ['PUNKTE', s.score + (s.bestScore ? '  NEU!' : ''), s.bestScore ? COL.good : COL.ui],
       ['BESIEGTE GEGNER', s.kills, COL.ui],
       ['BESIEGTE BOSSE', s.bosses, COL.ui],
@@ -2931,24 +4604,425 @@ const Screens = {
     Font.draw(ctx, Save.data.credits + ' ¤', W - 84, 160, COL.accent, { align: 'right' });
     if (s.bestWave || s.bestScore) {
       if (Math.floor(App.time * 3) % 2 === 0) Font.draw(ctx, '★ NEUER REKORD ★', W / 2, 176, COL.good, { align: 'center' });
+    } else if (!s.endless) {
+      const tip = baseUnlocked() ? 'TIPP: SCHIFF IN DER BASIS VERBESSERN!' : 'TIPP: EINFACH NOCH MAL VERSUCHEN!';
+      Font.draw(ctx, tip, W / 2, 176, COL.dim, { align: 'center' });
     }
+    endButtons(ctx, ['NOCHMAL', 'STERNENKARTE', 'BASIS', 'HAUPTMENÜ']);
+  },
 
-    UI.begin();
-    const bw = 140;
-    const items = [
-      ['NOCHMAL', () => App.startRun(), COL.good],
-      ['WERKSTATT', () => App.go('shop')],
-      ['HANGAR', () => App.go('hangar')],
-      ['HAUPTMENÜ', () => App.go('menu')],
+  // ------------------------------------------------------------ Sektor gesichert
+  sectorDone(ctx) {
+    const s = App.summary;
+    const sec = SECTORS[s.sector - 1];
+    Font.draw(ctx, 'SEKTOR ' + s.sector + ' GESICHERT!', W / 2, 10, COL.good, { align: 'center', scale: 2, shadow: COL.shadow });
+    Font.draw(ctx, sec.name, W / 2, 28, sec.color, { align: 'center' });
+    UI.panel(ctx, 72, 40, W - 144, 70);
+    const rows = [
+      ['GESAMMELTE CREDITS', s.collected],
+      ['DURCHHALTE-BONUS', s.survival],
+      [s.firstClear ? 'SEKTOR-BONUS (ERSTES MAL)' : 'SEKTOR-BONUS', s.sectorBonus],
     ];
-    items.forEach(([label, fn, color], i) => {
-      const x = i % 2 === 0 ? W / 2 - bw - 4 : W / 2 + 4;
-      const y = 200 + Math.floor(i / 2) * 22;
-      if (UI.button(ctx, label, x, y, bw, 18, { color })) fn();
+    rows.forEach(([k, v], i) => {
+      Font.draw(ctx, k, 84, 46 + i * 10, COL.dim);
+      Font.draw(ctx, v + ' ¤', W - 84, 46 + i * 10, COL.accent, { align: 'right' });
     });
-    UI.end();
+    ctx.fillStyle = COL.faint;
+    ctx.fillRect(84, 77, W - 168, 1);
+    Font.draw(ctx, 'VERDIENT', 84, 82, COL.ui);
+    Font.draw(ctx, '+' + s.total + ' ¤', W - 84, 82, COL.accent, { align: 'right' });
+    Font.draw(ctx, 'KONTOSTAND', 84, 94, COL.dim);
+    Font.draw(ctx, Save.data.credits + ' ¤', W - 84, 94, COL.accent, { align: 'right' });
+
+    UI.panel(ctx, 40, 116, W - 80, 78, s.firstClear ? COL.accent : COL.faint);
+    if (s.firstClear) {
+      let tx = 52;
+      if (s.sector === 3) {
+        // der befreite Händler bedankt sich
+        const tr = Sprites.trader();
+        ctx.drawImage(tr.img, 50, 128, tr.w * 3, tr.h * 3);
+        tx = 108;
+      }
+      const blink = Math.floor(App.time * 3) % 2 === 0;
+      Font.draw(ctx, 'FREIGESCHALTET:', tx, 122, blink ? COL.accent : COL.good);
+      s.unlocks.forEach((u, i) => Font.draw(ctx, '★ ' + u, tx, 134 + i * 10, COL.ui));
+      const tips = {
+        1: 'TIPP: BAUE IN DER BASIS ZUERST DEN HANGAR.',
+        3: 'VEX: DANKE, PILOT! WIR SEHEN UNS IN DEINER BASIS.',
+        5: 'DIE LEERE IST BEZWUNGEN - DER TIEFRAUM WARTET!',
+      };
+      if (tips[s.sector]) Font.draw(ctx, tips[s.sector], W / 2, 182, COL.good, { align: 'center' });
+    } else {
+      Font.draw(ctx, 'SEKTOR ERNEUT GESICHERT. GUTE BEUTE, PILOT!', W / 2, 140, COL.ui, { align: 'center' });
+      const next = progress() >= SECTORS.length ? 'DER TIEFRAUM' : 'SEKTOR ' + (progress() + 1);
+      Font.draw(ctx, 'NÄCHSTES ZIEL: ' + next, W / 2, 154, COL.dim, { align: 'center' });
+    }
+    endButtons(ctx, ['BASIS', 'STERNENKARTE', 'NOCHMAL', 'HAUPTMENÜ']);
   },
 };
+
+// Buttons am Ende eines Einsatzes (2 x 2)
+function endButtons(ctx, order) {
+  UI.begin();
+  const bw = 140;
+  const acts = {
+    NOCHMAL: [() => App.startRun(App.lastSector), {}],
+    STERNENKARTE: [() => App.go('map'), {}],
+    BASIS: [() => App.go('base'), { disabled: !baseUnlocked() }],
+    HAUPTMENÜ: [() => App.go('menu'), {}],
+  };
+  order.forEach((label, i) => {
+    const [fn, opts] = acts[label];
+    const x = i % 2 === 0 ? W / 2 - bw - 4 : W / 2 + 4;
+    const y = 202 + Math.floor(i / 2) * 22;
+    if (UI.button(ctx, label, x, y, bw, 18, { color: i === 0 ? COL.good : undefined, ...opts })) fn();
+  });
+  UI.end();
+}
+
+// ------------------------------------------------------------ Karte: Knoten
+function drawMapNode(ctx, i, x, y, unlocked, secured, focused) {
+  const t = App.time;
+  if (i < SECTORS.length) {
+    const s = SECTORS[i];
+    const col = unlocked ? s.color : '#3a3a66';
+    if (i === 3 && unlocked) planet(ctx, x, y, 11, '#5a1a08');
+    if (i === 4 && unlocked) {
+      // schwarzes Loch mit kreisenden Teilchen
+      for (let k = 0; k < 10; k++) {
+        const a = t * 1.5 + (k / 10) * Math.PI * 2;
+        ctx.fillStyle = k % 2 ? '#b78cff' : '#ff9a3c';
+        ctx.fillRect(Math.round(x + Math.cos(a) * 11), Math.round(y + Math.sin(a) * 5), 1, 1);
+      }
+      planet(ctx, x, y, 7, '#1a1028');
+    } else {
+      planet(ctx, x, y, 8, col);
+    }
+    if ((i === 0 || i === 2) && unlocked) {
+      ctx.fillStyle = i === 0 ? '#c8d0ee' : '#e0ffff';
+      ctx.fillRect(x - 13, y + 1, 27, 1);
+      ctx.fillRect(x - 11, y + 2, 4, 1);
+      ctx.fillRect(x + 8, y + 2, 4, 1);
+    }
+  } else {
+    // Tiefraum: Wirbel
+    for (let k = 0; k < 16; k++) {
+      const a = t * 0.8 + k * 0.7;
+      const r = 2 + k * 0.6;
+      ctx.fillStyle = unlocked ? (k % 3 ? '#b78cff' : '#ffffff') : '#3a3a66';
+      ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * 0.8), 1, 1);
+    }
+  }
+  if (!unlocked) Font.draw(ctx, '?', x, y - 3, COL.dim, { align: 'center' });
+  if (secured) Font.draw(ctx, '★', x + 8, y - 15, COL.good);
+  const label = i < SECTORS.length ? 'S' + (i + 1) : 'TIEF';
+  Font.draw(ctx, label, x, y + 12, focused ? COL.accent : unlocked ? COL.ui : COL.dim, { align: 'center' });
+  if (focused && Math.floor(t * 4) % 4 !== 0) corners(ctx, x - 15, y - 14, 30, 34, COL.accent);
+}
+
+// ------------------------------------------------------------ Basis: Szene und Bauplätze
+const GROUND_Y = 158;
+function drawBaseScene(ctx) {
+  // Mutterplanet am Himmel mit schrägem Ring (hinterer Teil zuerst)
+  const ring = (front) => {
+    ctx.fillStyle = front ? '#c8d0ee' : '#6a7090';
+    for (let i = 0; i < 160; i++) {
+      const a = (i / 160) * Math.PI * 2;
+      if (Math.sin(a) > 0 !== front) continue;
+      const rx = Math.cos(a) * 34;
+      const ry = Math.sin(a) * 7;
+      ctx.fillRect(Math.round(330 + rx * 0.98 - ry * 0.2), Math.round(62 + ry + rx * 0.2), 1, 1);
+    }
+  };
+  ring(false);
+  planet(ctx, 330, 62, 20, '#4a7aa8');
+  ring(true);
+  // Boden mit Hügeln
+  for (let x = 0; x < W; x++) {
+    const h = Math.round(Math.sin(x * 0.045) * 3 + Math.sin(x * 0.13 + 1) * 1.5);
+    const top = GROUND_Y - 6 + h;
+    ctx.fillStyle = '#3a2a4a';
+    ctx.fillRect(x, top, 1, 178 - top);
+    ctx.fillStyle = '#5a4470';
+    ctx.fillRect(x, top, 1, 1);
+    if ((x * 7) % 13 === 0) {
+      ctx.fillStyle = '#2a1e38';
+      ctx.fillRect(x, top + 4 + ((x * 3) % 9), 2, 1);
+    }
+  }
+  // Landeplatz-Bahnen
+  ctx.fillStyle = '#4a3a5e';
+  ctx.fillRect(0, GROUND_Y + 2, W, 1);
+}
+
+function drawPlot(ctx, B, cx, lvl, prog, focused) {
+  const t = App.time;
+  const avail = prog >= B.req[0];
+  const flash = App.bought && App.bought.id === B.id && t - App.bought.t < 0.5;
+  if (lvl > 0) {
+    const spr = Sprites.building(B.id);
+    ctx.drawImage(flash ? spr.white : spr.img, Math.round(cx - spr.w), GROUND_Y - spr.h * 2, spr.w * 2, spr.h * 2);
+    if (B.id === 'trader') {
+      const pod = Sprites.pod();
+      ctx.drawImage(pod.img, cx + 18, GROUND_Y - pod.h - 1);
+    }
+    if (B.id === 'mine') {
+      const stock = mineStock();
+      if (stock > 0) {
+        const coin = Sprites.coin(Math.floor(t * 4) % 2, true);
+        const by = 104 + Math.round(Math.sin(t * 3) * 2);
+        ctx.drawImage(coin.img, cx - 12, by);
+        Font.draw(ctx, String(stock), cx - 6, by, COL.accent);
+      }
+    }
+    if (B.id === 'shieldtower' && Math.floor(t * 2) % 2) {
+      ctx.fillStyle = '#5ee7ff';
+      ctx.fillRect(cx - 1, GROUND_Y - 34, 2, 2);
+    }
+  } else {
+    // leerer Bauplatz
+    ctx.fillStyle = avail ? '#7a7ab0' : '#3a3a66';
+    for (let x = -14; x <= 14; x += 3) {
+      ctx.fillRect(cx + x, GROUND_Y - 22, 2, 1);
+      ctx.fillRect(cx + x, GROUND_Y - 1, 2, 1);
+    }
+    for (let y = -22; y <= -1; y += 3) {
+      ctx.fillRect(cx - 15, GROUND_Y + y, 1, 2);
+      ctx.fillRect(cx + 15, GROUND_Y + y, 1, 2);
+    }
+    if (avail) Font.draw(ctx, '+', cx, GROUND_Y - 15, Math.floor(t * 2) % 2 ? COL.accent : COL.ui, { align: 'center' });
+    else Font.draw(ctx, 'S' + B.req[0], cx, GROUND_Y - 15, COL.dim, { align: 'center' });
+  }
+  // Stufenanzeige und Name
+  for (let k = 0; k < 3; k++) {
+    ctx.fillStyle = k < lvl ? COL.good : COL.faint;
+    ctx.fillRect(cx - 8 + k * 6, GROUND_Y + 5, 4, 2);
+  }
+  const short = { hangar: 'HANGAR', mine: 'MINE', lab: 'LABOR', trader: 'HANDEL', shieldtower: 'SCHILD' }[B.id];
+  Font.draw(ctx, short, cx, GROUND_Y + 10, focused ? COL.accent : lvl ? COL.ui : COL.dim, { align: 'center' });
+  if (focused) {
+    const bob = Math.round(Math.sin(t * 5) * 1.5);
+    Font.draw(ctx, '↓', cx, 92 + bob, COL.accent, { align: 'center' });
+  }
+}
+
+// Haupt-Aktion eines Gebäudes (öffnen bzw. einsammeln). byTap = über das Gebäude ausgelöst.
+function primaryLabel(B, lvl) {
+  if (B.id === 'mine') {
+    const stock = mineStock();
+    return { label: stock > 0 ? 'EINSAMMELN' : 'LAGER LEER', disabled: lvl === 0 || stock <= 0, color: COL.good };
+  }
+  if (B.id === 'shieldtower') return { label: lvl ? 'AKTIV' : '-', disabled: true };
+  return { label: 'ÖFFNEN', disabled: lvl === 0, color: COL.cyan, open: true };
+}
+
+function primaryAction(B, byTap) {
+  const lvl = buildingLevel(B.id);
+  if (lvl === 0) return false;
+  if (B.id === 'mine') {
+    const stock = mineStock();
+    if (stock <= 0) return false;
+    Save.data.credits += stock;
+    Save.data.mineT = Date.now();
+    Save.save();
+    App.bought = { id: 'mine', t: App.time };
+    Audio8.play('coin');
+    return true;
+  }
+  if (B.id === 'shieldtower') return false;
+  if (byTap) Audio8.play('select');
+  App.go(B.id);
+  return true;
+}
+
+function upgradeInfo(B, lvl, prog) {
+  const d = Save.data;
+  if (lvl >= 3) return { label: 'MAX', ok: false, cost: 0, note: '', noteColor: COL.good };
+  const cost = B.costs[lvl];
+  const need = B.req[lvl];
+  const label = (lvl === 0 ? 'BAUEN ' : 'AUSBAU ') + cost + ' ¤';
+  if (B.id === 'trader' && lvl === 0) {
+    return { label: 'GESPERRT', ok: false, cost, note: 'WIRD VOM BEFREITEN HÄNDLER ERÖFFNET (SEKTOR 3).', noteColor: COL.dim };
+  }
+  if (prog < need) return { label, ok: false, cost, note: 'BENÖTIGT: SEKTOR ' + need + ' GESICHERT', noteColor: COL.bad };
+  if (d.credits < cost) return { label, ok: false, cost, note: 'KOSTEN: ' + cost + ' ¤  (NOCH ' + (cost - d.credits) + ' ¤ NÖTIG)', noteColor: COL.bad };
+  return { label, ok: true, cost, note: 'KOSTEN: ' + cost + ' ¤', noteColor: COL.accent };
+}
+
+// ------------------------------------------------------------ Hangar: Reiter
+function hangarUpgrades(ctx) {
+  const d = Save.data;
+  const prog = progress();
+  const cap = upgradeCap();
+  const rowH = 18;
+  UPGRADES.forEach((up, i) => {
+    const lvl = upgradeLevel(up.id);
+    const cost = upgradeCost(up, lvl);
+    const locked = up.sector > prog;
+    const maxed = lvl >= up.max;
+    const capped = !maxed && lvl >= cap;
+    const afford = d.credits >= cost;
+    const y = 49 + i * rowH;
+    const flash = App.bought && App.bought.id === up.id && App.time - App.bought.t < 0.4;
+    const hit = UI.button(ctx, up.name, 12, y, W - 24, rowH - 2, {
+      silent: true,
+      draw(c, x, yy, w, h, focused) {
+        const ty = yy + 4;
+        Font.draw(c, locked ? '???' : up.name, x + 12, ty, flash ? COL.good : locked ? COL.dim : focused ? COL.accent : COL.ui);
+        for (let k = 0; k < up.max; k++) {
+          c.fillStyle = k < lvl ? COL.good : k < cap ? COL.faint : '#20203a';
+          c.fillRect(x + 112 + k * 8, yy + 4, 6, 7);
+        }
+        let label;
+        let col;
+        if (locked) [label, col] = ['AB SEKTOR ' + up.sector, COL.dim];
+        else if (maxed) [label, col] = ['MAX', COL.good];
+        else if (capped) [label, col] = ['HANGAR STUFE ' + (buildingLevel('hangar') + 1), COL.bad];
+        else [label, col] = [cost + ' ¤', afford ? COL.accent : COL.bad];
+        Font.draw(c, label, x + w - 8, ty, col, { align: 'right' });
+      },
+    });
+    if (hit) {
+      if (!locked && !maxed && !capped && afford) {
+        d.credits -= cost;
+        d.upgrades[up.id] = lvl + 1;
+        Save.save();
+        App.bought = { id: up.id, t: App.time };
+        Audio8.play('buy');
+      } else {
+        Audio8.play('deny');
+      }
+    }
+  });
+  bottomButtons(ctx, 'base');
+  UI.end();
+
+  const up = UPGRADES[UI.focus - 2];
+  UI.panel(ctx, 12, 197, W - 24, 59);
+  if (up && up.sector <= progress()) {
+    const lvl = upgradeLevel(up.id);
+    Font.draw(ctx, up.desc, 20, 203, COL.ui);
+    Font.draw(ctx, 'STUFE ' + lvl + '/' + up.max + ':  ' + upgradeEffect(up.id, lvl), 20, 215, COL.dim);
+    if (lvl >= up.max) Font.draw(ctx, 'VOLL AUSGEBAUT!', 20, 227, COL.good);
+    else Font.draw(ctx, 'NÄCHSTE:  ' + upgradeEffect(up.id, lvl + 1), 20, 227, COL.good);
+    if (lvl < up.max && lvl >= cap) Font.draw(ctx, 'BAUE DEN HANGAR AUS, UM WEITER ZU VERBESSERN.', 20, 239, COL.bad);
+  } else if (up) {
+    Font.draw(ctx, 'WIRD MIT SEKTOR ' + up.sector + ' FREIGESCHALTET.', 20, 203, COL.dim);
+  } else {
+    Font.draw(ctx, 'DAUERHAFTE VERBESSERUNGEN FÜR ALLE SCHIFFE.', 20, 203, COL.dim);
+    Font.draw(ctx, 'HANGAR STUFE ' + buildingLevel('hangar') + ': UPGRADES BIS STUFE ' + (cap > 9 ? 'MAX' : cap) + '.', 20, 215, COL.dim);
+  }
+}
+
+function hangarLoadout(ctx) {
+  const d = Save.data;
+  const owned = SHIPS.filter((s) => d.ships.includes(s.id));
+  owned.forEach((ship, i) => {
+    const active = d.ship === ship.id;
+    const y = 49 + i * 23;
+    const hit = UI.button(ctx, ship.name, 12, y, 150, 21, {
+      silent: true,
+      draw(c, x, yy, w, h, focused) {
+        const spr = Sprites.ship(ship.id, ship.colors);
+        c.drawImage(spr.img, x + 12, yy + Math.floor((h - spr.h) / 2));
+        Font.draw(c, ship.name, x + 32, yy + 3, focused ? COL.accent : COL.ui);
+        Font.draw(c, active ? 'IM EINSATZ' : 'WÄHLEN', x + 32, yy + 12, active ? COL.good : COL.cyan);
+      },
+    });
+    if (hit && !active) {
+      d.ship = ship.id;
+      Save.save();
+      Audio8.play('select');
+    }
+  });
+
+  const ship = SHIP_BY_ID[d.ship] || SHIPS[0];
+  const px = 168;
+  const pw = W - 12 - px;
+  UI.panel(ctx, px, 49, pw, 141);
+  const spr = Sprites.ship(ship.id, ship.colors);
+  ctx.drawImage(spr.img, px + 8, 54, spr.w * 2, spr.h * 2);
+  Font.draw(ctx, ship.name, px + 40, 56, COL.accent);
+  Font.draw(ctx, 'MODULPLÄTZE: ' + shipSlots(ship), px + 40, 67, COL.dim);
+  const slots = shipLoadout(ship);
+  const firstSlot = UI.count;
+  slots.forEach((id, k) => {
+    const m = id ? MODULE_BY_ID[id] : null;
+    const label = m ? m.name + ' MK ' + ['I', 'II', 'III'][moduleLevel(id) - 1] : 'LEER';
+    const hit = UI.button(ctx, label, px + 6, 82 + k * 20, pw - 12, 17, {
+      silent: true,
+      draw(c, x, yy, w, h, focused) {
+        Font.draw(c, String(k + 1), x + 12, yy + 5, COL.dim);
+        Font.draw(c, label, x + 24, yy + 5, focused ? COL.accent : m ? COL.ui : COL.dim);
+        Font.draw(c, '→', x + w - 10, yy + 5, COL.faint, { align: 'right' });
+      },
+    });
+    if (hit) {
+      if (cycleModule(ship, k)) Audio8.play('select');
+      else Audio8.play('deny');
+    }
+  });
+  bottomButtons(ctx, 'base');
+  UI.end();
+
+  // Beschreibung
+  UI.panel(ctx, 12, 194, W - 24, 62);
+  const f = UI.focus;
+  const slotIdx = f - firstSlot;
+  const ownedMods = MODULES.filter((m) => moduleLevel(m.id) > 0);
+  if (slotIdx >= 0 && slotIdx < slots.length) {
+    const id = slots[slotIdx];
+    if (id) {
+      const m = MODULE_BY_ID[id];
+      const lvl = moduleLevel(id);
+      Font.draw(ctx, m.name + ' MK ' + ['I', 'II', 'III'][lvl - 1], 20, 200, COL.accent);
+      wrapLines(ctx, m.desc, 20, 212, 58, COL.ui);
+      Font.draw(ctx, m.mk[lvl - 1], 20, 232, COL.good);
+    } else {
+      Font.draw(ctx, 'FREIER MODULPLATZ', 20, 200, COL.accent);
+    }
+    Font.draw(ctx, ownedMods.length ? 'AUSWÄHLEN: MODUL WECHSELN (DURCHSCHALTEN)' : 'NOCH KEINE MODULE - SIE ENTSTEHEN IM LABOR.', 20, 244, COL.faint);
+  } else {
+    const fs = owned[f - 2];
+    if (fs) {
+      wrapLines(ctx, fs.desc, 20, 200, 58, COL.ui);
+      statBarsInline(ctx, fs, 20, 232);
+    } else {
+      Font.draw(ctx, 'WÄHLE DEIN SCHIFF UND SETZE MODULE IN SEINE PLÄTZE.', 20, 200, COL.dim);
+      Font.draw(ctx, 'NEUE SCHIFFE GIBT ES BEIM HÄNDLER IM HANDELSPOSTEN.', 20, 212, COL.dim);
+    }
+  }
+}
+
+function statBarsInline(ctx, ship, x, y) {
+  Font.draw(ctx, 'LEBEN ' + ship.lives + '   TEMPO ' + ship.speed + '   MODULPLÄTZE ' + shipSlots(ship), x, y, COL.dim);
+}
+
+// Schaltet einen Modulplatz auf das nächste freie gebaute Modul (oder leer)
+function cycleModule(ship, k) {
+  const d = Save.data;
+  const slots = shipLoadout(ship);
+  const options = [null, ...MODULES.filter((m) => moduleLevel(m.id) > 0 && !slots.some((s, j) => j !== k && s === m.id)).map((m) => m.id)];
+  if (options.length <= 1 && !slots[k]) return false;
+  const cur = options.indexOf(slots[k]);
+  slots[k] = options[(cur + 1) % options.length];
+  d.loadout[ship.id] = slots;
+  Save.save();
+  return true;
+}
+
+// Neues Modul direkt in einen freien Platz des aktiven Schiffs setzen
+function equipIfFree(id) {
+  const d = Save.data;
+  const ship = SHIP_BY_ID[d.ship] || SHIPS[0];
+  const slots = shipLoadout(ship);
+  if (slots.includes(id)) return false;
+  const k = slots.indexOf(null);
+  if (k < 0) return false;
+  slots[k] = id;
+  d.loadout[ship.id] = slots;
+  return true;
+}
 
 function upgradeEffect(id, lvl) {
   switch (id) {
@@ -2960,8 +5034,6 @@ function upgradeEffect(id, lvl) {
       return '+' + 6 * lvl + '% TEMPO';
     case 'crit':
       return 5 * lvl + '% KRIT. CHANCE';
-    case 'shield':
-      return lvl + (lvl === 1 ? ' SCHILDLADUNG' : ' SCHILDLADUNGEN') + ' ZU BEGINN';
     case 'amp':
       return '+' + 15 * lvl + '% DAUER';
     case 'luck':
@@ -3147,29 +5219,6 @@ const Dialog = (() => {
     return p.clicked && onPauseButton(p.x, p.y) && onPauseButton(p.startX, p.startY);
   }
 
-  // Sternenhimmel mit drei Ebenen
-  const STAR_COLORS = ['#26264a', '#55558f', '#c8c8ff'];
-  const stars = Array.from({ length: 110 }, () => ({
-    x: Math.random() * W,
-    y: Math.random() * H,
-    z: Math.floor(Math.random() * 3),
-  }));
-  function stepStars(dt, speed) {
-    for (const s of stars) {
-      s.y += (s.z + 1) * (s.z + 1) * speed * dt;
-      if (s.y >= H) {
-        s.y -= H;
-        s.x = Math.random() * W;
-      }
-    }
-  }
-  function drawStars() {
-    for (const s of stars) {
-      ctx.fillStyle = STAR_COLORS[s.z];
-      ctx.fillRect(Math.floor(s.x), Math.floor(s.y), 1, s.z === 2 ? 2 : 1);
-    }
-  }
-
   // Pausieren, wenn der Tab verlassen wird; Credits sichern, wenn die Seite schließt.
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && App.state === 'play') App.go('pause');
@@ -3190,8 +5239,8 @@ const Dialog = (() => {
     ctx.fillStyle = COL.bg;
     ctx.fillRect(0, 0, W, H);
     const playing = App.state === 'play';
-    stepStars(dt, playing ? 12 : App.state === 'pause' ? 0 : 6);
-    drawStars();
+    Backdrop.update(dt, playing ? 12 : App.state === 'pause' ? 0 : 6);
+    Backdrop.draw(ctx);
 
     try {
       if (playing) {
@@ -3210,7 +5259,7 @@ const Dialog = (() => {
           App.run.draw(ctx);
           if (App.run.over) {
             App.summary = App.run.finish();
-            App.go('results');
+            App.go(App.summary.completed ? 'sectorDone' : 'results');
           }
         }
       } else {

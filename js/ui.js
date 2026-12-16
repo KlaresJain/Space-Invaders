@@ -31,7 +31,7 @@ const UI = {
   },
 
   // Zeichnet einen Button und liefert true, wenn er ausgelöst wurde.
-  // opts: { disabled, color, align, sub, subColor, draw(ctx, x, y, w, h, focused) }
+  // opts: { disabled, color, align, sub, subColor, bare, silent, draw(ctx, x, y, w, h, focused) }
   button(ctx, label, x, y, w, h, opts = {}) {
     const i = this.count++;
     const p = Input.pointer;
@@ -40,14 +40,16 @@ const UI = {
     const focused = this.focus === i;
 
     const color = opts.color || COL.ui;
-    ctx.fillStyle = focused ? COL.panel2 : COL.panel;
-    ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = focused ? COL.accent : COL.faint;
-    ctx.fillRect(x, y, w, 1);
-    ctx.fillRect(x, y + h - 1, w, 1);
-    ctx.fillRect(x, y, 1, h);
-    ctx.fillRect(x + w - 1, y, 1, h);
-    if (focused) {
+    if (!opts.bare) {
+      ctx.fillStyle = focused ? COL.panel2 : COL.panel;
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = focused ? COL.accent : COL.faint;
+      ctx.fillRect(x, y, w, 1);
+      ctx.fillRect(x, y + h - 1, w, 1);
+      ctx.fillRect(x, y, 1, h);
+      ctx.fillRect(x + w - 1, y, 1, h);
+    }
+    if (focused && !opts.bare) {
       // kleine Pfeil-Markierung links
       Font.draw(ctx, '>', x + 3, y + Math.floor((h - 7) / 2), COL.accent);
     }
